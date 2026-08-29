@@ -9,7 +9,10 @@ def run_cycle(trigger='scheduled'):
  if c.execute('select 1 from run_cycles where cycle_key=?',(key,)).fetchone(): c.close(); return {'status':'already_done','cycle_key':key}
  c.execute('insert into run_cycles(cycle_key,trigger,status,started_at) values(?,?,?,?)',(key,trigger,'running',db.now())); c.commit()
  try:
-  ev=evidence.sync(c); ranked=score.run(limit=400,rescore_stale=True); stats={'evidence':ev,'ranked':len(ranked)}
+  ev=evidence.sync(c)
+  from .harvest import run as harvest_run
+  new_jobs, source_failures = harvest_run()
+  ranked=score.run(limit=400,rescore_stale=True); stats={'evidence':ev,'new_jobs':new_jobs,'source_failures':len(source_failures),'ranked':len(ranked)}
   for job in ranked:
    if job['verdict']=='APPLY_NOW':
     jid=c.execute('select id from jobs where company=? and title=?',(job['company'],job['title'])).fetchone(); jid=jid[0] if jid else None
