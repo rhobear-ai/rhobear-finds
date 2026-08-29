@@ -4,7 +4,7 @@ Uses the official search endpoint only when FIRECRAWL_API_KEY is present. Search
 results remain discovery candidates until their linked posting is researched.
 """
 from __future__ import annotations
-import os, re, requests
+import hashlib, os, re, requests
 from ._util import is_remote
 
 NAME="firecrawl"
@@ -32,5 +32,6 @@ def fetch(limit=10):
    url=item.get("url") or ""; title=item.get("title") or ""; desc=item.get("description") or ""
    if not url or not title: continue
    company=re.split(r"\s[-|]\s",title)[-1][:120]
-   out.append({"id":f"firecrawl:{abs(hash(url))}","provider":NAME,"company":company,"title":title[:240],"location":"Remote" if "remote" in (title+desc).lower() else "Anaheim / Orange County","remote":is_remote(title,desc),"url":url,"description":desc,"posted_at":None})
+   stable_id=hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
+   out.append({"id":f"firecrawl:{stable_id}","provider":NAME,"company":company,"title":title[:240],"location":"Remote" if "remote" in (title+desc).lower() else "Anaheim / Orange County","remote":is_remote(title,desc),"url":url,"description":desc,"posted_at":None})
  return out
