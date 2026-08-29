@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
@@ -305,6 +306,23 @@ def posting_hash(row: Mapping[str, Any]) -> str:
         "travel_percent": row.get("travel_percent"),
     })
 
+def infer_fields(row: dict[str, Any]) -> dict[str, Any]:
+    """Extract conservative salary/employment/travel fields from public posting text."""
+    text = " ".join(str(row.get(k) or "") for k in ("description", "title", "location"))
+    money = [int(x.replace(',', '')) for x in re.findall(r"\$\s*([0-9]{2,3}(?:,[0-9]{3})?)\s*(?:k)?", text, re.I)]
+    if money and max(money) < 1000: money = [x * 1000 for x in money]
+    if money:
+        if not row.get("salary_min"): row["salary_min"] = min(money)
+        if not row.get("salary_max"): row["salary_max"] = max(money)
+        row.setdefault("salary_currency", "USD")
+    low=text.lower()
+    if not row.get("employment_type"):
+        row["employment_type"] = "contract_to_hire" if "contract to hire" in low or "contract-to-hire" in low else "full_time" if "full-time" in low or "full time" in low else None
+    if row.get("travel_percent") is None:
+        m=re.search(r"(?:up to|approximately|about)\s+(\d{1,2})%\s+travel", low)
+        if m: row["travel_percent"] = int(m.group(1))
+    return row
+
 
 def _row_id(con: sqlite3.Connection, provider: str, external_id: str | None, url: str) -> str:
     if external_id:
@@ -322,6 +340,7 @@ def upsert_jobs(con: sqlite3.Connection, rows: Iterable[Mapping[str, Any]]) -> t
     timestamp = now()
     for source in rows:
         row = dict(source)
+        row = infer_fields(row)
         provider = str(row.get("provider") or "unknown")
         external_id = str(row.get("external_id") or row.get("id") or row.get("url"))
         url = str(row.get("url") or "")
