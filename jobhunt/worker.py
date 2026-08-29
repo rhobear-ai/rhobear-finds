@@ -12,7 +12,12 @@ def run_cycle(trigger='scheduled'):
   ev=evidence.sync(c)
   from .harvest import run as harvest_run
   new_jobs, source_failures = harvest_run()
+  from .sources.firecrawl_jobs import fetch as firecrawl_fetch, configured as firecrawl_configured
+  firecrawl_new=0
+  if firecrawl_configured():
+   firecrawl_new,_=db.upsert_jobs(c,firecrawl_fetch())
   ranked=score.run(limit=400,rescore_stale=True); stats={'evidence':ev,'new_jobs':new_jobs,'source_failures':len(source_failures),'ranked':len(ranked)}
+  stats['firecrawl_new_jobs']=firecrawl_new; stats['firecrawl_configured']=firecrawl_configured()
   # Release the cycle connection while document generation writes its own
   # artifact transaction; reopen it for the small alert inserts.
   c.commit(); c.close(); c=None

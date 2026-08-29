@@ -7,6 +7,7 @@ Wants=network-online.target
 Type=oneshot
 User=root
 WorkingDirectory=/opt/rhobear/projects/jobhunt
+EnvironmentFile=-/etc/rhobear/career.env
 ExecStart=/opt/rhobear/projects/jobhunt/.venv/bin/python -m jobhunt.worker
 NoNewPrivileges=true
 PrivateTmp=true
