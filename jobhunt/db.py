@@ -18,7 +18,7 @@ DEFAULT_DB = ROOT / "data" / "jobs.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
-  id INTEGER PRIMARY KEY,
+  id TEXT PRIMARY KEY,
   provider TEXT NOT NULL,
   external_id TEXT,
   company TEXT NOT NULL,
@@ -189,6 +189,7 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_job ON job_snapshots(job_id, captured_a
 
 
 JOB_ADDITIONS = {
+    "external_id": "TEXT",
     "direct_url": "TEXT",
     "salary_min": "INTEGER",
     "salary_max": "INTEGER",
@@ -248,7 +249,7 @@ def migrate(con: sqlite3.Connection) -> None:
     # executing indexes that reference them.
     con.executescript("""
     CREATE TABLE IF NOT EXISTS jobs (
-      id INTEGER PRIMARY KEY, provider TEXT NOT NULL, external_id TEXT,
+      id TEXT PRIMARY KEY, provider TEXT NOT NULL, external_id TEXT,
       company TEXT NOT NULL, title TEXT NOT NULL, location TEXT, remote INTEGER DEFAULT 0,
       url TEXT NOT NULL, description TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
       UNIQUE(provider, external_id), UNIQUE(provider, url)
@@ -305,15 +306,15 @@ def posting_hash(row: Mapping[str, Any]) -> str:
     })
 
 
-def _row_id(con: sqlite3.Connection, provider: str, external_id: str | None, url: str) -> int:
+def _row_id(con: sqlite3.Connection, provider: str, external_id: str | None, url: str) -> str:
     if external_id:
-        row = con.execute("SELECT id FROM jobs WHERE provider=? AND external_id=?", (provider, external_id)).fetchone()
+        row = con.execute("SELECT id FROM jobs WHERE id=? OR (provider=? AND external_id=?)", (external_id, provider, external_id)).fetchone()
         if row:
-            return int(row[0])
+            return str(row[0])
     row = con.execute("SELECT id FROM jobs WHERE provider=? AND url=?", (provider, url)).fetchone()
     if not row:
         raise RuntimeError("upserted job could not be reloaded")
-    return int(row[0])
+    return str(row[0])
 
 
 def upsert_jobs(con: sqlite3.Connection, rows: Iterable[Mapping[str, Any]]) -> tuple[int, int]:
@@ -326,13 +327,11 @@ def upsert_jobs(con: sqlite3.Connection, rows: Iterable[Mapping[str, Any]]) -> t
         url = str(row.get("url") or "")
         if not url:
             continue
-        before = con.execute(
-            "SELECT id,posting_hash FROM jobs WHERE (provider=? AND external_id=?) OR (provider=? AND url=?) LIMIT 1",
-            (provider, external_id, provider, url),
-        ).fetchone()
+        job_key = str(row.get("id") or external_id)
+        before = con.execute("SELECT id,posting_hash FROM jobs WHERE id=? OR (provider=? AND url=?) LIMIT 1", (job_key, provider, url)).fetchone()
         phash = posting_hash({**row, "provider": provider, "external_id": external_id})
         values = (
-            provider, external_id, str(row.get("company") or "Unknown"), str(row.get("title") or "Untitled"),
+            job_key, provider, external_id, str(row.get("company") or "Unknown"), str(row.get("title") or "Untitled"),
             str(row.get("location") or ""), int(bool(row.get("remote"))), url,
             str(row.get("description") or ""), timestamp, timestamp,
             str(row.get("direct_url") or url), row.get("salary_min"), row.get("salary_max"),
@@ -341,11 +340,11 @@ def upsert_jobs(con: sqlite3.Connection, rows: Iterable[Mapping[str, Any]]) -> t
         )
         con.execute(
             """INSERT INTO jobs
-               (provider,external_id,company,title,location,remote,url,description,first_seen,last_seen,
+               (id,provider,external_id,company,title,location,remote,url,description,first_seen,last_seen,
                 direct_url,salary_min,salary_max,salary_currency,compensation_text,employment_type,
                 travel_percent,management_scope,lane,posting_hash)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-               ON CONFLICT(provider,external_id) DO UPDATE SET
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(id) DO UPDATE SET
                  company=excluded.company,title=excluded.title,location=excluded.location,
                  remote=excluded.remote,url=excluded.url,description=excluded.description,last_seen=excluded.last_seen,
                  direct_url=excluded.direct_url,salary_min=COALESCE(excluded.salary_min,jobs.salary_min),
