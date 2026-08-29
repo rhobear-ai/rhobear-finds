@@ -21,7 +21,9 @@ def run_cycle(trigger='scheduled'):
    if job['verdict']=='APPLY_NOW':
     jid=job.get('id')
     if jid:
+     c.commit(); c.close()
      art=career.tailor_resume(jid)
+     c=db.connect()
      c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,'high',f"APPLY_NOW: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
   c.execute('update run_cycles set status=?,completed_at=?,stats=? where cycle_key=?',('complete',db.now(),json.dumps(stats),key)); c.commit(); c.close(); return {'status':'complete',**stats}
  except Exception as exc:
