@@ -45,7 +45,7 @@ workable:
 
 # tag filter, or "" for every remote listing
 remoteok:
-  - "python,ai,machine-learning,backend,devops"
+  - ""
 
 # "" = newest Who is Hiring thread
 hackernews:
