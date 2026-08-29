@@ -6,6 +6,7 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/rhobear/projects/jobhunt
 Environment=PYTHONUNBUFFERED=1
+Environment=FINDS_PORT=8797
 EnvironmentFile=-/etc/rhobear/career.env
 ExecStart=/opt/rhobear/projects/jobhunt/.venv/bin/python -m jobhunt.finds_app
 Restart=on-failure
