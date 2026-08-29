@@ -7,6 +7,43 @@ Branch: `codex/rhobear-finds`
 Current HEAD: `9a3e6b6 fix: bind Finds dashboard to dedicated port`
 Owner instruction: local UX must be tested before final installer/public route is finalized.
 
+## ADDENDUM 2026-08-29 (later session — grade v3, server, onboard agent)
+
+The Claude session that built grade v3 died on a session limit immediately after
+writing `jobhunt/agent.py`. The receiving session (pi) finished that step and
+verified the product end to end. Additions on top of everything below:
+
+- `jobhunt/grade.py`, `geo.py`, `comp.py`, `tailor.py`, `sources/aggregators.py`,
+  `config/thresholds.yaml`: the two-track grader (EARN / CHASE), readiness axis
+  (`days_to_ready`), background-sensitivity flags + fair-chance preference,
+  per-employer audience tailoring, word-boundary keyword matching, short `ref`
+  ids. Board: 6,251 postings / 3,764 graded / 31 earn + 514 chase live.
+- `jobhunt/server.py` (NEW, `finds-ui` console script, port 8797): serves
+  `ui/dashboard.html` and the API the frontend calls — status, track-filtered
+  graded cards, per-job detail with tailoring + on-demand tailored résumé
+  (signed artifact link), approve/reject (owner actor), `/api/chat` wired to the
+  onboard agent, `/api/refresh` background worker kick. Verified 16/16 by real
+  browser (`tests/ux_acceptance.py`); screenshots in `out/`.
+- `jobhunt/llm.py`: forced UTF-8 response decoding (latin-1 default was
+  mojibake-ing every em-dash — same class as the Reviews blank-review bug).
+- `jobhunt/agent.py` chat config edits are now SURGICAL text edits, not
+  `yaml.safe_dump` — a dump silently deleted the owner's dictated comments in
+  `thresholds.yaml` once (reconstructed from session history; do not regress —
+  see `tests/test_geo_and_agent.py`).
+- Geo honesty fixes (all with regression tests): Bahamas/Caribbean + Bulgaria/
+  Sri Lanka/Europe tokens; unplaceable named locations ("Hammersmith,") are
+  treated as physically-located-there and gated out instead of earning
+  EARN_NOW on an invented US salary; work-mode labels ("Hybrid", "In-Office")
+  and region labels ("North America") are not places; stored HTML entities in
+  job text decoded once and unescaped at card render.
+- Bright Data snapshots `sd_mternzsvpnl5j0lmr` + `sd_mtero98io8czn3tmt` were
+  still `running` at 2026-08-29 ~20:00 PDT. `data/brightdata-snapshots.txt`
+  tracks pending ingestion. Check progress, download, upsert, rescore when done.
+- Config edit safety: chat can only write dials and self-reported (unverified)
+  evidence; the background section is chat-immutable; the test dials/evidence
+  used during verification were reverted before commit.
+
+---
 ## What this thread was trying to build
 
 The requested product is the persistent RHOBEAR career operating system, not a static portfolio.

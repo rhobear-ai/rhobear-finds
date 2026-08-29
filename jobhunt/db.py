@@ -234,6 +234,33 @@ SCORE_ADDITIONS = {
     "filter_hash": "TEXT",
     "posting_hash": "TEXT",
     "stale": "INTEGER NOT NULL DEFAULT 1",
+    # v3 grading. `fit` (does he want it) and `odds` (would they hire him) are
+    # kept apart on purpose; `grade_value`/`grade` are the ranked blend of the two.
+    # Added additively so existing scored rows survive the upgrade.
+    "odds": "INTEGER",
+    "grade_value": "INTEGER",
+    "grade": "TEXT",
+    "location_score": "INTEGER",
+    "comp_score": "INTEGER",
+    "seniority_reach": "INTEGER",
+    "eligible": "INTEGER NOT NULL DEFAULT 1",
+    "geo_scope": "TEXT",
+    "geo_country": "TEXT",
+    "geo_reason": "TEXT",
+    "pay_low": "INTEGER",
+    "pay_high": "INTEGER",
+    "pay_kind": "TEXT",
+    "pay_confidence": "TEXT",
+    "pay_text": "TEXT",
+    "matched_evidence": "TEXT NOT NULL DEFAULT '[]'",
+    # "career" (tech, the destination) vs "bridge" (honest employment that funds
+    # getting there). Graded on different scales; see grade.py.
+    "track": "TEXT NOT NULL DEFAULT 'career'",
+    "exit_cost": "INTEGER",
+    "days_to_ready": "INTEGER",
+    "readiness": "TEXT",
+    "background_flags": "TEXT NOT NULL DEFAULT '[]'",
+    "fair_chance": "INTEGER NOT NULL DEFAULT 0",
 }
 
 

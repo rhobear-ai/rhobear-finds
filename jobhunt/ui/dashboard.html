@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RHOBEAR Finds</title>
+<style>
+/* Sodium and indigo. Light by default, dark by system, override by toggle. */
+:root{
+  --bg:#F6F3EC; --panel:#FFFDF8; --ink:#161A2E; --soft:#5D6480; --line:#E2DED2;
+  --amber:#B4540A; --amber-soft:#F3E3D0; --indigo:#2E3A8C; --indigo-soft:#E3E5F6;
+  --good:#1F6F43; --good-soft:#DDEEE3; --warn:#8A5A00; --warn-soft:#F6EAD2;
+  --bad:#8A2B20; --shadow:0 1px 2px #161a2e12, 0 8px 24px #161a2e0d;
+  --radius:14px; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1120; --panel:#161B2E; --ink:#ECEEF8; --soft:#9AA2BF; --line:#28304A;
+    --amber:#F0A052; --amber-soft:#33241640; --indigo:#98A4EE; --indigo-soft:#1E2544;
+    --good:#6ED39B; --good-soft:#14301F; --warn:#E5B667; --warn-soft:#2E2412;
+    --bad:#F08C7E; --shadow:0 1px 2px #0006, 0 10px 30px #0004;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1120; --panel:#161B2E; --ink:#ECEEF8; --soft:#9AA2BF; --line:#28304A;
+  --amber:#F0A052; --amber-soft:#33241640; --indigo:#98A4EE; --indigo-soft:#1E2544;
+  --good:#6ED39B; --good-soft:#14301F; --warn:#E5B667; --warn-soft:#2E2412;
+  --bad:#F08C7E; --shadow:0 1px 2px #0006, 0 10px 30px #0004;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--indigo)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(14px,4vw,32px) 96px}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:var(--bg);
+  border-bottom:1px solid var(--line);padding:14px 0 0}
+.hrow{max-width:1180px;margin:0 auto;padding:0 clamp(14px,4vw,32px);
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:700;letter-spacing:-.02em;margin-right:auto}
+.brand span{color:var(--amber)}
+.pill{font:600 11px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
+  padding:6px 10px;border-radius:999px;background:var(--indigo-soft);color:var(--indigo)}
+.iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--soft);
+  border-radius:10px;padding:7px 11px;cursor:pointer;font-size:14px}
+.iconbtn:hover{color:var(--ink);border-color:var(--soft)}
+
+/* tracks */
+.tracks{max-width:1180px;margin:0 auto;padding:12px clamp(14px,4vw,32px) 0;
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.tracks::-webkit-scrollbar{display:none}
+.track{flex:0 0 auto;border:1px solid var(--line);background:transparent;
+  color:var(--soft);border-radius:999px;padding:9px 16px;cursor:pointer;
+  font-size:14px;font-weight:600;white-space:nowrap;transition:.12s}
+.track[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.track small{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:1px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:10px;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px}
+.stat b{display:block;font-size:26px;letter-spacing:-.03em;line-height:1.15}
+.stat span{font:600 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--soft)}
+
+/* filter bar */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 18px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--soft);
+  border-radius:999px;padding:6px 13px;cursor:pointer;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);
+  color:var(--amber);font-weight:600}
+.bar .grow{margin-left:auto;color:var(--soft);font-size:13px}
+
+/* cards */
+.jobs{display:grid;gap:12px}
+.job{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);overflow:hidden}
+.job.open{border-color:var(--indigo)}
+.jhead{display:grid;grid-template-columns:58px 1fr auto;gap:14px;padding:16px;
+  align-items:start;cursor:pointer}
+.gradebox{text-align:center;border-radius:12px;padding:8px 4px;background:var(--indigo-soft)}
+.gradebox b{display:block;font-size:23px;font-weight:800;letter-spacing:-.04em;
+  color:var(--indigo);line-height:1}
+.gradebox span{font:600 9px/1.4 var(--mono);color:var(--soft)}
+.g-A{background:var(--good-soft)} .g-A b{color:var(--good)}
+.g-C{background:var(--warn-soft)} .g-C b{color:var(--warn)}
+.g-D b{color:var(--bad)}
+.jtitle{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:0 0 3px}
+.jmeta{color:var(--soft);font-size:13.5px;margin:0}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font:600 11px/1 var(--mono);padding:5px 8px;border-radius:6px;
+  background:var(--bg);border:1px solid var(--line);color:var(--soft)}
+.tag.ok{background:var(--good-soft);color:var(--good);border-color:transparent}
+.tag.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.tag.amber{background:var(--amber-soft);color:var(--amber);border-color:transparent}
+.axes{display:flex;gap:12px;text-align:right}
+.axis b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.axis span{font:600 9px/1 var(--mono);letter-spacing:.08em;color:var(--soft)}
+
+/* detail */
+.jbody{display:none;padding:0 16px 16px;border-top:1px solid var(--line)}
+.job.open .jbody{display:block}
+.sec{margin-top:15px}
+.sec h4{font:600 10px/1 var(--mono);letter-spacing:.11em;text-transform:uppercase;
+  color:var(--soft);margin:0 0 8px}
+.sec ul{margin:0;padding-left:18px}
+.sec li{margin-bottom:5px;font-size:14.5px}
+.why{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--amber);
+  border-radius:8px;padding:11px 13px;font-size:14.5px}
+.linkrow{display:flex;gap:8px;align-items:center;background:var(--bg);
+  border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.linkrow code{font:12px var(--mono);color:var(--soft);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;flex:1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:10px;padding:10px 15px;cursor:pointer;font-size:14px;font-weight:600;
+  text-decoration:none;display:inline-block}
+.btn.primary{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.btn.ghost{color:var(--soft)}
+.btn:hover{filter:brightness(1.06)}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:var(--radius);
+  padding:36px 20px;text-align:center;color:var(--soft)}
+
+/* chat */
+.fab{position:fixed;right:18px;bottom:18px;z-index:40;border:none;cursor:pointer;
+  background:var(--ink);color:var(--bg);border-radius:999px;padding:14px 20px;
+  font-size:15px;font-weight:650;box-shadow:var(--shadow)}
+.sheet{position:fixed;inset:auto 0 0 0;z-index:50;background:var(--panel);
+  border-top:1px solid var(--line);border-radius:18px 18px 0 0;
+  box-shadow:0 -10px 40px #0003;transform:translateY(102%);transition:.22s ease;
+  max-height:82vh;display:flex;flex-direction:column}
+.sheet.on{transform:none}
+.shead{display:flex;align-items:center;gap:10px;padding:14px 16px;
+  border-bottom:1px solid var(--line)}
+.shead b{margin-right:auto}
+.log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:78%;padding:10px 13px;border-radius:14px;font-size:14.5px;
+  white-space:pre-wrap;line-height:1.45}
+.msg.me{align-self:flex-end;background:var(--indigo);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--bg);border:1px solid var(--line);
+  border-bottom-left-radius:4px}
+.compose{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);
+  padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.compose input{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  border-radius:10px;padding:11px 13px;font-size:15px}
+.compose input:focus{outline:2px solid var(--indigo);outline-offset:-1px}
+
+@media(max-width:660px){
+  .jhead{grid-template-columns:50px 1fr;gap:11px}
+  .axes{grid-column:1/-1;justify-content:flex-start;text-align:left;
+    border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+  .msg{max-width:88%}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <span class="pill" id="state">loading</span>
+    <button class="iconbtn" id="theme" title="Light / dark">◐</button>
+    <button class="iconbtn" id="refresh" title="Run a search cycle now">↻ Search</button>
+  </div>
+  <nav class="tracks" id="tracks"></nav>
+</header>
+
+<main class="wrap">
+  <section class="stats" id="stats"></section>
+  <div class="bar" id="bar"></div>
+  <section class="jobs" id="jobs"></section>
+</main>
+
+<button class="fab" id="fab">Talk to the agent</button>
+<section class="sheet" id="sheet" aria-label="Career agent">
+  <div class="shead">
+    <b>Your agent</b>
+    <span class="pill" id="chatstate">ready</span>
+    <button class="iconbtn" id="closechat">✕</button>
+  </div>
+  <div class="log" id="log"></div>
+  <form class="compose" id="compose">
+    <input id="say" placeholder="Tell it something new about you, or ask why a job scored that way" autocomplete="off">
+    <button class="btn primary" type="submit">Send</button>
+  </form>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + Number(n).toLocaleString();
+
+let track = 'earn', filter = 'all', jobs = [], openId = null;
+
+const TRACKS = [
+  ['earn',  'Earn today',  'pays now, you would get it'],
+  ['chase', 'Never stop',  'the one you actually want'],
+  ['all',   'Everything',  'the whole graded board']
+];
+const FILTERS = [
+  ['all','Everything'], ['ready','Apply today'], ['home','Local / SoCal'],
+  ['remote','Remote US'], ['stated','Real salary posted'], ['fair','Fair-chance employer']
+];
+
+/* ---- theme ---- */
+try{ const t = localStorage.getItem('finds-theme'); if(t) document.documentElement.dataset.theme = t; }catch(e){}
+$('#theme').onclick = () => {
+  const cur = document.documentElement.dataset.theme
+    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try{ localStorage.setItem('finds-theme', next); }catch(e){}
+};
+
+/* ---- chrome ---- */
+$('#tracks').innerHTML = TRACKS.map(([k,l,s]) =>
+  `<button class="track" data-t="${k}" aria-pressed="${k===track}">${l}<small>${s}</small></button>`).join('');
+$('#bar').innerHTML = FILTERS.map(([k,l]) =>
+  `<button class="chip" data-f="${k}" aria-pressed="${k===filter}">${l}</button>`)
+  .join('') + '<span class="grow" id="count"></span>';
+
+$('#tracks').onclick = e => { const b = e.target.closest('.track'); if(!b) return;
+  track = b.dataset.t; paintChrome(); load(); };
+$('#bar').onclick = e => { const b = e.target.closest('.chip'); if(!b) return;
+  filter = b.dataset.f; paintChrome(); render(); };
+function paintChrome(){
+  document.querySelectorAll('.track').forEach(b => b.setAttribute('aria-pressed', b.dataset.t===track));
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.f===filter));
+}
+
+/* ---- data ---- */
+async function load(){
+  const s = await fetch('/api/status').then(r=>r.json()).catch(()=>({}));
+  $('#state').textContent = (s.state || 'unknown');
+  $('#stats').innerHTML = [
+    ['jobs on the board', s.jobs], ['graded', s.scored],
+    ['earn today', s.earn ?? '—'], ['never stop', s.chase ?? '—'],
+    ['applications', s.applications]
+  ].map(([l,v]) => `<div class="stat"><span>${l}</span><b>${v ?? '—'}</b></div>`).join('');
+  jobs = await fetch(`/api/jobs?track=${track}&limit=60`).then(r=>r.json()).catch(()=>[]);
+  render();
+}
+
+function keep(j){
+  if(filter === 'ready')  return j.days_to_ready === 0;
+  if(filter === 'home')   return j.geo_scope === 'home';
+  if(filter === 'remote') return j.geo_scope === 'remote_us';
+  if(filter === 'stated') return j.pay_confidence === 'stated';
+  if(filter === 'fair')   return !!j.fair_chance;
+  return true;
+}
+
+function gradeClass(g){
+  if(!g) return '';
+  if(g[0]==='A') return 'g-A';
+  if(g[0]==='B') return '';
+  if(g[0]==='C') return 'g-C';
+  return 'g-D';
+}
+
+function render(){
+  const list = jobs.filter(keep);
+  $('#count').textContent = `${list.length} shown`;
+  if(!list.length){
+    $('#jobs').innerHTML = `<div class="empty"><b>Nothing here yet.</b><br>
+      The worker keeps searching. Try another track or clear the filter.</div>`;
+    return;
+  }
+  $('#jobs').innerHTML = list.map(card).join('');
+}
+
+function card(j){
+  const pay = j.pay_low
+    ? `${money(j.pay_low)}–${money(j.pay_high)}${j.pay_confidence!=='stated' ? ' (estimated)' : ''}`
+    : 'no pay published';
+  const ready = j.days_to_ready === 0 ? 'Apply today'
+    : j.days_to_ready <= 4 ? `${j.days_to_ready} days prep`
+    : `${Math.round(j.days_to_ready/7)} weeks prep`;
+  const tags = [
+    `<span class="tag ${j.pay_confidence==='stated'?'ok':''}">${pay}</span>`,
+    `<span class="tag ${j.geo_scope==='home'||j.geo_scope==='remote_us'?'ok':'warn'}">${esc(j.geo_label||j.geo_scope)}</span>`,
+    `<span class="tag ${j.days_to_ready===0?'ok':'warn'}">${ready}</span>`,
+    j.fair_chance ? `<span class="tag amber">fair chance</span>` : '',
+    (j.background_flags||[]).length ? `<span class="tag warn">background: ${esc(j.background_flags[0])}</span>` : ''
+  ].join('');
+  const open = openId === j.id;
+  return `<article class="job ${open?'open':''}" data-id="${esc(j.id)}">
+    <div class="jhead" onclick="toggle('${esc(j.id)}')">
+      <div class="gradebox ${gradeClass(j.grade)}"><b>${esc(j.grade||'—')}</b><span>GRADE</span></div>
+      <div>
+        <h3 class="jtitle">${esc(j.title)}</h3>
+        <p class="jmeta">${esc(j.company)} · ${esc(j.location||'—')} · ${esc(j.lane||'')}</p>
+        <div class="tags">${tags}</div>
+      </div>
+      <div class="axes">
+        <div class="axis"><b>${j.fit}</b><span>WANT IT</span></div>
+        <div class="axis"><b>${j.odds}</b><span>GET IT</span></div>
+      </div>
+    </div>
+    <div class="jbody">${open ? detail(j) : ''}</div>
+  </article>`;
+}
+
+function detail(j){
+  const li = a => (a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  return `
+    ${j.reasons?.length ? `<div class="sec"><div class="why">${esc(j.reasons[0])}</div></div>` : ''}
+    ${j.geo_reason ? `<div class="sec"><h4>Where it really is</h4><p class="jmeta">${esc(j.geo_reason)}</p></div>` : ''}
+    ${j.reasons?.length>1 ? `<div class="sec"><h4>Why it scored</h4><ul>${li(j.reasons.slice(1))}</ul></div>` : ''}
+    ${j.gaps?.length ? `<div class="sec"><h4>What is in the way</h4><ul>${li(j.gaps)}</ul></div>` : ''}
+    ${j.study_plan?.length ? `<div class="sec"><h4>Close it first</h4><ul>${li(j.study_plan)}</ul></div>` : ''}
+    ${j.hooks?.length ? `<div class="sec"><h4>Lead with this</h4><ul>${li(j.hooks)}</ul></div>` : ''}
+    ${j.tailoring ? `<div class="sec"><h4>Your link for this employer — ${esc(j.tailoring.label)}</h4>
+      <div class="linkrow"><code>${esc(j.tailoring.link)}</code>
+      <button class="btn ghost" onclick="copy(event,'${esc(j.tailoring.link)}')">Copy</button></div>
+      <p class="jmeta" style="margin-top:6px">Opens with <b>${esc(j.tailoring.order[0])}</b> first. ${esc(j.tailoring.lead)}</p>
+      </div>` : ''}
+    <div class="actions">
+      <a class="btn primary" target="_blank" rel="noopener" href="${esc(j.direct_url||j.url)}">Open the posting</a>
+      ${j.resume_download ? `<a class="btn" href="${esc(j.resume_download.download_path)}">Tailored résumé</a>` : ''}
+      <button class="btn" onclick="act(event,'${esc(j.id)}','approve')">Approve</button>
+      <button class="btn ghost" onclick="act(event,'${esc(j.id)}','reject')">Not for me</button>
+      <button class="btn ghost" onclick="askAbout(event,'${esc(j.id)}')">Ask the agent</button>
+    </div>`;
+}
+
+async function toggle(id){
+  openId = openId === id ? null : id;
+  if(openId){
+    const i = jobs.findIndex(j=>j.id===id);
+    if(i>-1 && !jobs[i].tailoring){
+      const full = await fetch('/api/jobs/'+encodeURIComponent(id)).then(r=>r.json()).catch(()=>null);
+      if(full) jobs[i] = Object.assign({}, jobs[i], full);
+    }
+  }
+  render();
+}
+function copy(e,text){ e.stopPropagation(); navigator.clipboard?.writeText(text);
+  e.target.textContent='Copied'; setTimeout(()=>e.target.textContent='Copy',1400); }
+async function act(e,id,what){
+  e.stopPropagation(); e.target.disabled = true;
+  const r = await fetch(`/api/jobs/${encodeURIComponent(id)}/${what}`,{method:'POST'});
+  e.target.textContent = r.ok ? (what==='approve'?'Approved':'Hidden') : 'Failed';
+  if(r.ok && what==='reject'){ jobs = jobs.filter(j=>j.id!==id); render(); }
+}
+
+/* ---- chat ---- */
+const sheet = $('#sheet');
+$('#fab').onclick = () => { sheet.classList.add('on'); $('#say').focus();
+  if(!$('#log').children.length) bot("I have your board up. Tell me anything new about you — what you'll take, what you won't, something you've done that isn't in here yet — and I'll re-grade everything against it. Or ask me why a job scored the way it did."); };
+$('#closechat').onclick = () => sheet.classList.remove('on');
+function bubble(who,text){ const d=document.createElement('div');
+  d.className='msg '+who; d.textContent=text; $('#log').appendChild(d);
+  $('#log').scrollTop = $('#log').scrollHeight; return d; }
+const bot = t => bubble('bot',t);
+function askAbout(e,id){ e.stopPropagation(); const j = jobs.find(x=>x.id===id);
+  sheet.classList.add('on'); $('#say').value = `Why did "${j.title}" at ${j.company} score ${j.grade}?`;
+  $('#say').focus(); }
+
+$('#compose').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('#say').value.trim(); if(!text) return;
+  $('#say').value = ''; bubble('me', text);
+  $('#chatstate').textContent = 'thinking';
+  const pending = bot('…');
+  try{
+    const r = await fetch('/api/chat',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message:text, track})}).then(r=>r.json());
+    pending.textContent = r.reply || 'No reply.';
+    if(r.profile_changed){ bot('Saved. Re-grading the board against that now.'); load(); }
+  }catch(err){ pending.textContent = 'Could not reach the agent: ' + err.message; }
+  $('#chatstate').textContent = 'ready';
+};
+
+$('#refresh').onclick = async () => {
+  $('#refresh').textContent = 'Searching…';
+  await fetch('/api/refresh',{method:'POST'}).catch(()=>{});
+  $('#refresh').textContent = '↻ Search'; load();
+};
+
+paintChrome(); load(); setInterval(load, 120000);
+</script>
+</body>
+</html>

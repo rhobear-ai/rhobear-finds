@@ -79,6 +79,9 @@ def chat(messages, *, effort="low", max_tokens=4000, temperature=0.2,
         for attempt in range(2):
             try:
                 r = _post(provider, model, messages, effort, budget, temperature)
+                # Charset-less responses get latin-1 decoded by requests, which
+                # turned every em-dash into mojibake. The API is UTF-8; force it.
+                r.encoding = "utf-8"
                 if r.status_code in _DESCEND_STATUS:
                     errors.append(f"{label}: HTTP {r.status_code}")
                     break                      # busy -> next rung, do not retry here

@@ -1,0 +1,298 @@
+"""RHOBEAR Finds — the graded board, the tailored link, and the onboard agent.
+
+Serves the dashboard in `ui/dashboard.html` plus a small dependency-free API.
+Loopback only; production sits behind the existing RHOBEAR auth proxy.
+
+Routes the frontend actually calls:
+  GET  /                          the dashboard page
+  GET  /healthz                   liveness
+  GET  /api/status                {state, jobs, scored, earn, chase, applications}
+  GET  /api/jobs?track=&limit=    graded cards, best first
+  GET  /api/jobs/<id>             one card + per-employer tailoring + résumé link
+  POST /api/jobs/<id>/approve     record owner approval (per-job, required to apply)
+  POST /api/jobs/<id>/reject      hide from the board, keep the reason
+  POST /api/chat                  the onboard agent; may write dials/evidence
+  POST /api/refresh               kick the worker cycle in a background thread
+  GET  /api/artifacts/<id>?token= signed résumé download
+
+The chat endpoint is the owner's framing made real: you tell the agent something
+true about yourself and the whole board is re-graded against the new belief. The
+agent can only write dials and self-reported evidence — never the background
+section, never invented history (see agent.py for the guard rails).
+"""
+from __future__ import annotations
+
+import html
+import json
+import mimetypes
+import os
+import pathlib
+import threading
+from types import SimpleNamespace
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlparse
+
+from . import agent, career, db, tailor
+
+BRAND = "RHOBEAR Finds"
+HOST = os.environ.get("FINDS_HOST", "127.0.0.1")
+# 8787 belongs to RHOBEAR Companion; Finds lives on 8797 (see HANDOFF.md #10).
+PORT = int(os.environ.get("FINDS_PORT", "8797"))
+UI = pathlib.Path(__file__).resolve().parent / "ui" / "dashboard.html"
+
+GEO_LABELS = {
+    "home": "Local - SoCal",
+    "remote_us": "Remote - US",
+    "remote_unclear": "Remote unclear",
+    "us_anchored": "On-site - US",
+    "remote_foreign": "Remote - abroad",
+    "foreign": "Abroad",
+}
+
+# The tailored résumé is generated per employer audience; map audience -> the
+# résumé lane whose verified content leads the same way.
+AUDIENCE_LANE = {
+    "ai": "platform", "engineering": "platform", "solutions": "solutions",
+    "sales": "operations", "smb": "operations", "operations": "operations",
+    "trades": "operations",
+}
+
+_refresh_lock = threading.Lock()
+_refresh_state = {"running": False, "error": None, "started_at": None}
+
+
+def _loads(text, fallback):
+    if not text:
+        return fallback
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError):
+        return fallback
+
+
+def _card(row) -> dict:
+    """One posting as the dashboard renders it."""
+    j = dict(row)
+    # Some source feeds store HTML entities in text fields; esc() would show
+    # them literally ("Partners &amp; Logistics"). Decode once, re-escape in JS.
+    for field in ("title", "company", "location", "pay_text", "geo_reason"):
+        if j.get(field):
+            j[field] = html.unescape(str(j[field]))
+    j["reasons"] = _loads(row["reasons"], [])
+    j["gaps"] = _loads(row["gaps"], [])
+    j["hooks"] = _loads(row["hooks"], [])
+    j["study_plan"] = _loads(row["study_plan"], [])
+    j["background_flags"] = _loads(row["background_flags"], [])
+    j["fair_chance"] = bool(row["fair_chance"])
+    j["geo_label"] = GEO_LABELS.get(row["geo_scope"], row["geo_scope"] or "")
+    return j
+
+
+_CARD_QUERY = """
+    SELECT j.id, j.title, j.company, j.location, j.direct_url, j.url,
+           s.lane, s.track, s.grade, s.grade_value, s.fit, s.odds, s.verdict,
+           s.pay_low, s.pay_high, s.pay_confidence, s.pay_text,
+           s.geo_scope, s.geo_country, s.geo_reason,
+           s.days_to_ready, s.readiness, s.fair_chance, s.background_flags,
+           s.reasons, s.gaps, s.hooks, s.study_plan, s.matched_evidence
+    FROM scores s JOIN jobs j ON j.id = s.job_id
+    WHERE s.stale = 0 AND s.eligible = 1 AND s.verdict != 'PASS'
+"""
+
+
+def _query_cards(track: str = "all", limit: int = 60) -> list[dict]:
+    sql, args = _CARD_QUERY, []
+    if track in ("earn", "chase"):
+        sql += " AND s.track = ?"
+        args.append(track)
+    sql += " ORDER BY s.grade_value DESC, s.odds DESC LIMIT ?"
+    args.append(max(1, min(int(limit), 200)))
+    con = db.connect()
+    rows = con.execute(sql, args).fetchall()
+    con.close()
+    return [_card(r) for r in rows]
+
+
+def _one_card(job_id: str) -> dict | None:
+    con = db.connect()
+    row = con.execute(_CARD_QUERY + " AND j.id = ?", (job_id,)).fetchone()
+    if row is not None:
+        posting = con.execute(
+            "SELECT id, title, company, description FROM jobs WHERE id = ?",
+            (job_id,)).fetchone()
+    con.close()
+    if row is None:
+        return None
+    card = _card(row)
+    if posting is not None:
+        # tailor.tailor reads g.track/g.lane via attribute access, which a plain
+        # sqlite3.Row does not honour — hand it a real namespace instead.
+        grade_like = SimpleNamespace(track=row["track"], lane=row["lane"])
+        t = tailor.tailor(posting, grade_like)
+        card["tailoring"] = t.as_dict()
+        lane = AUDIENCE_LANE.get(t.audience, "solutions")
+        art = career.artifact_download(job_id=job_id, kind="resume")
+        if art is None:
+            try:
+                from . import resume
+                resume.generate(lane, job_id)
+                art = career.artifact_download(job_id=job_id, kind="resume")
+            except Exception:                     # noqa: BLE001 — the card must
+                art = None                        # render even if docs fail
+        card["resume_download"] = art
+    return card
+
+
+def _status() -> dict:
+    con = db.connect()
+    state = db.get_state(con, "career_status", "active")
+    jobs = con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+    scored = con.execute(
+        "SELECT COUNT(*) FROM scores WHERE stale=0 AND eligible=1").fetchone()[0]
+    earn = con.execute(
+        "SELECT COUNT(*) FROM scores WHERE stale=0 AND eligible=1 "
+        "AND track='earn' AND verdict!='PASS'").fetchone()[0]
+    chase = con.execute(
+        "SELECT COUNT(*) FROM scores WHERE stale=0 AND eligible=1 "
+        "AND track='chase' AND verdict!='PASS'").fetchone()[0]
+    applications = con.execute(
+        "SELECT COUNT(*) FROM applications WHERE status NOT IN "
+        "('rejected','closed')").fetchone()[0]
+    con.close()
+    return {"service": BRAND, "state": state, "jobs": jobs, "scored": scored,
+            "earn": earn, "chase": chase, "applications": applications}
+
+
+def _start_refresh() -> dict:
+    with _refresh_lock:
+        if _refresh_state["running"]:
+            return {"started": False, "running": True}
+        _refresh_state["running"] = True
+
+    def worker():
+        try:
+            from .worker import run_cycle
+            career.refresh_now()
+        except Exception as exc:                  # noqa: BLE001
+            _refresh_state["error"] = str(exc)
+        finally:
+            _refresh_state["running"] = False
+
+    threading.Thread(target=worker, daemon=True, name="finds-refresh").start()
+    return {"started": True, "running": True}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):            # noqa: A003 — quiet by default
+        if os.environ.get("FINDS_VERBOSE"):
+            super().log_message(fmt, *args)
+
+    def _send(self, status, body, ctype="application/json"):
+        payload = body if isinstance(body, bytes) else \
+            json.dumps(body, ensure_ascii=False, default=str).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _body(self) -> dict:
+        n = int(self.headers.get("Content-Length", "0"))
+        try:
+            return json.loads(self.rfile.read(n) or b"{}")
+        except (ValueError, TypeError):
+            return {}
+
+    def do_GET(self):                             # noqa: N802
+        u = urlparse(self.path)
+        path, q = u.path, parse_qs(u.query)
+        try:
+            if path == "/":
+                return self._send(200, UI.read_bytes(), "text/html; charset=utf-8")
+            if path == "/healthz":
+                return self._send(200, {"ok": True, "service": BRAND})
+            if path == "/api/status":
+                return self._send(200, _status())
+            if path == "/api/jobs":
+                return self._send(200, _query_cards(
+                    q.get("track", ["all"])[0], int(q.get("limit", ["60"])[0])))
+            if path.startswith("/api/jobs/"):
+                jid = unquote(path.split("/")[3])
+                card = _one_card(jid)
+                if card is None:
+                    return self._send(404, {"error": "no such job"})
+                return self._send(200, card)
+            if path.startswith("/api/artifacts/"):
+                return self._artifact(path, q)
+            return self._send(404, {"error": "not found"})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as exc:                  # noqa: BLE001
+            return self._send(500, {"error": str(exc)})
+
+    def _artifact(self, path, q):
+        token = q.get("token", [""])[0]
+        aid = career.verify_artifact_token(token)
+        if aid is None:
+            return self._send(403, {"error": "invalid or expired link"})
+        con = db.connect()
+        row = con.execute("SELECT * FROM artifacts WHERE id=?", (aid,)).fetchone()
+        con.close()
+        if not row:
+            return self._send(404, {"error": "not found"})
+        file = pathlib.Path(row["path"])
+        if not file.is_file():
+            return self._send(404, {"error": "not found"})
+        mime = row["mime_type"] or mimetypes.guess_type(str(file))[0] \
+            or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Disposition",
+                         f'attachment; filename="{file.name}"')
+        self.send_header("Content-Length", str(file.stat().st_size))
+        self.end_headers()
+        self.wfile.write(file.read_bytes())
+
+    def do_POST(self):                            # noqa: N802
+        path = urlparse(self.path).path
+        try:
+            if path == "/api/chat":
+                body = self._body()
+                message = str(body.get("message", "")).strip()
+                if not message:
+                    return self._send(400, {"error": "empty message"})
+                out = agent.chat(message, body.get("history"),
+                                 body.get("track", "earn"))
+                return self._send(200, out)
+            if path == "/api/refresh":
+                return self._send(200, _start_refresh())
+            parts = path.strip("/").split("/")
+            if len(parts) == 4 and parts[0] == "api" and parts[1] == "jobs":
+                jid, action = unquote(parts[2]), parts[3]
+                if action == "approve":
+                    out = career.approve_job(jid, actor="owner")
+                    return self._send(200, out or {"error": "no such job"})
+                if action == "reject":
+                    out = career.reject_job(
+                        jid, actor="owner",
+                        reason=self._body().get("reason", "Not for me"))
+                    return self._send(200, out or {"error": "no such job"})
+                if action == "start":
+                    out = career.start_application(jid)
+                    return self._send(200, out or {"error": "no such job"})
+            return self._send(404, {"error": "not found"})
+        except PermissionError as exc:
+            return self._send(403, {"error": str(exc)})
+        except Exception as exc:                  # noqa: BLE001
+            return self._send(500, {"error": str(exc)})
+
+
+def serve():
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    print(f"{BRAND} on http://{HOST}:{PORT}/  (tracks: earn · chase)")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    serve()

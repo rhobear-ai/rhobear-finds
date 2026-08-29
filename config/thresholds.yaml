@@ -1,0 +1,136 @@
+# The user's own dials. Nothing in the code hardcodes these - swap this file and
+# the whole system works for a different person.
+#
+# Owner framing, 2026-08-29:
+#   "two tracks: one is the job you earn on today, working the thresholds of the
+#    user's willingness. the other is the job you never stop looking for until you
+#    land. this is ones you care about deeply and curate."
+version: 1
+updated_at: 2026-08-29
+
+tracks:
+  earn:
+    label: Earn today
+    purpose: >-
+      Honest employment that pays the bills now, in any industry, judged on whether
+      he would actually be hired and whether the terms clear his willingness dials.
+      Not a lesser search - it is what funds the run at the other track.
+    rank_by: odds          # getting hired is the point
+    always_on: true
+  chase:
+    label: Never stop
+    purpose: >-
+      The work he intends to stay in. Curated, small, and permanently open - the
+      search does not close when an earn job is taken. Judged on whether he would
+      still want it in three years.
+    rank_by: grade         # expected value: fit x odds
+    always_on: true
+    close_only_when: hired_into_it
+
+# --- willingness dials: what he will and will not accept -------------------
+willingness:
+  pay_floor_usd: 50000
+  pay_floor_applies_to: stated_only    # never reject on our own estimate
+  chase_target_usd: 120000
+
+  # Owner directive: "if it's 50k I'd rather it's not the head of something,
+  # because then I feel bad accepting a better offer later. If it's 50k and I'm
+  # highly replaceable, that's awesome - I'm in. Highly replaceable anyway."
+  responsibility_at_low_pay:
+    leadership_pay_threshold_usd: 85000
+    below_threshold_leadership: penalise   # taking it and leaving hurts people
+    below_threshold_replaceable: reward    # clean to start, clean to leave
+    rationale: >-
+      He intends to leave the earn job when the chase job lands. A role where
+      people depend on him makes that exit costly for them, so at bridge pay a
+      leadership title is a cost, not a bonus.
+
+  max_travel_percent: 25
+  employment_types: [full_time, contract_to_hire, part_time]
+
+  # Hard no. Not a score penalty - the search never shows these.
+  never:
+    - door-to-door sales
+    - outside sales
+    - territory sales
+    - canvassing
+    - commission-only work
+    - unpaid or volunteer roles
+  never_rationale: >-
+    Fifteen years of it. Everything else is on the table; this is not.
+
+  # Explicitly in scope, against the instinct to filter it out.
+  open_to:
+    - operations and general management in any industry
+    - warehouse, logistics, dispatch, inventory
+    - retail and food service management
+    - physical labor and trades-adjacent work
+    - customer service and support
+  open_to_rationale: >-
+    "I would work at McDonald's if the hours were good and we got paid well. I'd
+    work anywhere doing anything physical labor and more." Industry inexperience is
+    never a rejection reason - grade on what transfers.
+
+# --- geography -------------------------------------------------------------
+geography:
+  home_metro: Anaheim, California
+  commutable:
+    [Anaheim, Orange County, Irvine, Santa Ana, Costa Mesa, Fullerton,
+     Long Beach, Los Angeles, San Diego]
+  remote_preference: preferred
+  relocate: false
+  relocate_exception_usd: 285000   # his own stated number, kept honest
+  work_authorization: US only, no sponsorship
+  languages: [English, Spanish]
+
+# --- readiness: the question the agent is actually asked -------------------
+# "how does his skill apply, does he fit, can we get him in with the right
+#  coaching and prep, and how long does it take"
+readiness:
+  # A gap is an assignment, not a verdict. These are the horizons the grader is
+  # allowed to report against.
+  horizons:
+    ready_now: 0          # apply today, nothing to close first
+    days_3: 3             # one focused evening or two
+    weeks_2: 14           # a real but small course of study
+    weeks_6: 42           # a serious ramp; only worth it for a chase role
+    not_realistic: null   # be honest and say so
+  prep_budget_hours_per_week: 12
+  willing_to_take_coursework: true
+
+# --- background: disclosed once, on purpose --------------------------------
+# SENSITIVE. Never shown on the resume or the portfolio, never written from
+# chat (agent.py refuses), and never a silent reject: the grader flags the
+# postings that actually care and prefers fair-chance employers.
+background:
+  record:
+  - offense: Marijuana possession
+    approx_year: 2018
+    level: possession
+    state: UNKNOWN
+    relief_status: unchecked
+  notes: Single non-violent possession offense, roughly eight years old. In California it would fall under
+    Prop 64, and AB 1793 required the state to review and clear eligible convictions automatically by
+    July 2020 - it may already be dismissed. In Arizona, Prop 207 has allowed expungement petitions for
+    possession since July 2021. Either way this is worth confirming on the record itself before assuming
+    it still shows.
+  policy:
+    put_on_resume: false
+    put_on_portfolio: false
+    volunteer_before_asked: false
+    disclose_when: lawful post-offer question, or where a role legally requires it
+  california_protection: California's Fair Chance Act bars employers with 5+ employees from asking about
+    conviction history before a conditional offer, and requires an individualised assessment that weighs
+    how much time has passed. An eight-year-old possession charge is close to the strongest possible position
+    under that law.
+  search_impact:
+    flag_but_do_not_reject:
+    - roles naming a background check
+    - federal and government-contractor roles
+    - finance, banking, and FINRA-registered roles
+    - healthcare, childcare, education, and vulnerable-population roles
+    - commercial driving and DOT-regulated roles
+    hard_reject:
+    - roles requiring an active security clearance
+    prefer:
+    - employers that publish fair-chance language

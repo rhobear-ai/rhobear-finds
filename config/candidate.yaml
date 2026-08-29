@@ -39,6 +39,49 @@ constraints:
     - SDR or BDR roles
     - field-level sales management
   transition_priority: speed_to_start_and_ability_to_exit_cleanly
+work_tracks:
+  # Owner directive 2026-08-29: do not restrict the search to AI or tech employers.
+  # There are two different kinds of work and they are graded on different scales.
+  career:
+    definition: Technical work he intends to stay in - solutions, platform, delivery.
+    why: "A career is something you don't leave. This is the destination."
+    target_usd: 120000
+    weight_fit: high
+  bridge:
+    definition: >-
+      Any honest employment that pays well with workable hours, in any industry -
+      operations and general management, trades-adjacent work, warehouse, retail
+      management, physical labor. Explicitly includes employers like Home Depot,
+      McDonald's, and local SoCal businesses.
+    why: "Employment that funds the run at the career. Not a lesser search."
+    floor_usd: 50000
+    weight_odds: high
+    rule: >-
+      Never exclude one of these for lack of industry experience. Grade it on
+      transferable_experience below. He has not been a store manager; he has run a
+      company that did over $1M in revenue in year one and grew 13% in year two.
+transferable_experience:
+  # These are the facts that qualify him for work outside tech. They are real and
+  # they belong in the grade for any operations, management, or trades-adjacent role.
+  - id: pl-ownership
+    claim: >-
+      Ran a company to over $1,000,000 in revenue in its first year and grew revenue
+      13% in year two, owning P&L, pricing, and vendor relationships.
+    applies_to: [general manager, store manager, operations manager, district manager, branch manager]
+  - id: trades-materials
+    claim: >-
+      Sold and coordinated roofing and solar installations: materials ordering,
+      job scheduling, crew coordination, and site walkthroughs.
+    applies_to: [home improvement, building materials, construction, solar, roofing, hardware, supply]
+  - id: hiring-training
+    claim: >-
+      Hired, trained, and managed sales teams; built the scripts, SOPs, and training
+      programs; opened an office from scratch and coached a rep to Rep of the Year.
+    applies_to: [general manager, store manager, shift lead, training, staffing, team lead]
+  - id: bilingual-floor
+    claim: >-
+      Bilingual English and Spanish, with fifteen years of face-to-face customer work.
+    applies_to: [retail, hospitality, service, customer facing, warehouse, logistics]
 lanes:
   solutions:
     weight: 50
@@ -82,6 +125,9 @@ history:
     verified_points:
       - Built branding, websites, sales collateral, phone systems, AI assistants, and operational applications.
       - Delivered end-to-end small-business launch systems, including OC Booth Rental and Tommy Labs.
+      - Took the company past $1,000,000 in revenue in its first year.
+      - Grew revenue 13% in year two.
+      - Owned P&L, pricing, vendor relationships, hiring, and training.
   - company: Fusion Power
     title: Sales Manager
     location: Chandler, Arizona / Dallas, Texas

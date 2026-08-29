@@ -50,3 +50,13 @@ remoteok:
 # "" = newest Who is Hiring thread
 hackernews:
   - ""
+
+# Whole-market boards, added 2026-08-29. The ATS tokens above are all elite tech
+# employers; these carry operations, support, retail, logistics and trades work in
+# every industry, which is where the bridge track actually lives.
+aggregators:
+  - remotive
+  - jobicy:usa
+  - himalayas
+  - arbeitnow
+  - usajobs:Anaheim, California   # needs a free USAJOBS_API_KEY; skipped without one

@@ -12,3 +12,4 @@ dependencies = ["requests>=2.31", "PyYAML>=6.0", "python-docx>=1.1", "reportlab>
 [project.scripts]
 finds = "jobhunt.finds_cli:main"
 finds-dashboard = "jobhunt.finds_app:serve"
+finds-ui = "jobhunt.server:serve"

@@ -6,7 +6,8 @@ no login, no cookies, no evasion, nothing to get an account banned over.
 
 Each module exposes: fetch(token) -> list[dict] in the `jobs` table shape.
 """
-from . import greenhouse, ashby, lever, smartrecruiters, workable, remoteok, hackernews  # noqa: F401
+from . import (greenhouse, ashby, lever, smartrecruiters, workable,  # noqa: F401
+               remoteok, hackernews, aggregators)
 
 REGISTRY = {
     "greenhouse": greenhouse,
@@ -16,4 +17,5 @@ REGISTRY = {
     "workable": workable,
     "remoteok": remoteok,
     "hackernews": hackernews,
+    "aggregators": aggregators,
 }
