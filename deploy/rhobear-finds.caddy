@@ -1,0 +1,10 @@
+
+# RHOBEAR Finds: authenticated career dashboard and API.
+finds.rhobear.ai {
+    tls /etc/caddy/certs/rhobear-origin.crt /etc/caddy/certs/rhobear-origin.key
+    encode gzip
+    forward_auth 127.0.0.1:8640 {
+        uri /api/me
+    }
+    reverse_proxy 127.0.0.1:8797
+}
