@@ -148,11 +148,46 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);
   border-radius:10px;padding:11px 13px;font-size:15px}
 .compose input:focus{outline:2px solid var(--indigo);outline-offset:-1px}
 
+/* --- notifications, crons, apply session --- */
+.bellwrap{position:relative}
+.bellbadge{position:absolute;top:-6px;right:-6px;background:var(--amber);color:#1a1200;
+  font:700 10px/1 var(--mono);padding:3px 5px;border-radius:8px;display:none}
+.bellfeed{position:absolute;right:0;top:calc(100% + 8px);width:min(420px,92vw);max-height:60vh;
+  overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 18px 50px rgba(10,14,40,.22);padding:8px;display:none;z-index:60}
+.bellfeed.on{display:block}
+.bellfeed .ai{border-bottom:1px solid var(--line);padding:9px 10px}
+.bellfeed .ai:last-child{border-bottom:none}
+.bellfeed .ai b{display:block;font-size:13.5px}
+.bellfeed .ai p{margin:3px 0 0;color:var(--soft);font-size:12.5px}
+.bellfeed .ai.ack{opacity:.45}
+.bellfeed .ai button{float:right;font:11px var(--mono);background:none;border:1px solid var(--line);
+  border-radius:8px;padding:3px 8px;cursor:pointer;color:var(--soft)}
+.cronstrip{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 4px;
+  font:12px var(--mono);color:var(--soft)}
+.cronstrip .chip{cursor:default}
+.cronstrip button{cursor:pointer}
+.applybar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:none;
+  background:var(--panel);border-top:2px solid var(--amber);
+  box-shadow:0 -12px 40px rgba(10,14,40,.20);padding:14px clamp(16px,4vw,60px)}
+.applybar.on{display:block}
+.applybar .row{display:flex;gap:12px;align-items:center;max-width:1300px;margin:0 auto;flex-wrap:wrap}
+.applybar .dot{width:11px;height:11px;border-radius:50%;background:var(--amber);
+  box-shadow:0 0 0 4px rgba(242,164,59,.22);flex:none}
+.applybar .dot.rec{background:#e5484d;box-shadow:0 0 0 4px rgba(229,72,77,.2);animation:pulse 1.4s infinite}
+.applybar .dot.go{background:#2f9e6e;box-shadow:0 0 0 4px rgba(47,158,110,.2)}
+.applybar .dot.stop{background:#e5484d}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(229,72,77,.05)}}
+body:has(.applybar.on) .fab{bottom:96px}
+.applybar .say{font-size:14.5px;font-weight:600}
+.applybar .say small{display:block;font-weight:400;color:var(--soft);margin-top:2px}
+.applybar .grow{flex:1}
 @media(max-width:660px){
   .jhead{grid-template-columns:50px 1fr;gap:11px}
   .axes{grid-column:1/-1;justify-content:flex-start;text-align:left;
     border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
   .msg{max-width:88%}
+  .fab{bottom:86px}
 }
 </style>
 </head>
@@ -163,15 +198,33 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);
     <span class="pill" id="state">loading</span>
     <button class="iconbtn" id="theme" title="Light / dark">◐</button>
     <button class="iconbtn" id="refresh" title="Run a search cycle now">↻ Search</button>
+    <div class="bellwrap">
+      <button class="iconbtn" id="bell" title="Notifications">🔔<span class="bellbadge" id="bellcount"></span></button>
+      <div class="bellfeed" id="bellfeed"></div>
+    </div>
   </div>
   <nav class="tracks" id="tracks"></nav>
 </header>
 
 <main class="wrap">
   <section class="stats" id="stats"></section>
+  <div class="cronstrip" id="cron"></div>
   <div class="bar" id="bar"></div>
   <section class="jobs" id="jobs"></section>
 </main>
+
+<div class="applybar" id="applybar">
+  <div class="row">
+    <span class="dot" id="adot"></span>
+    <div class="say" id="asay">—<small id="asub"></small></div>
+    <span class="grow"></span>
+    <button class="btn ghost" id="atakeover" style="display:none">I'll take the wheel</button>
+    <button class="btn ghost" id="aresume" style="display:none">Done — resume</button>
+    <button class="btn primary" id="afinish" style="display:none">Submitted it ✓</button>
+    <button class="btn ghost" id="adone" style="display:none">Done recording</button>
+    <button class="btn ghost" id="acancel">Cancel</button>
+  </div>
+</div>
 
 <button class="fab" id="fab">Talk to the agent</button>
 <section class="sheet" id="sheet" aria-label="Career agent">
@@ -320,6 +373,7 @@ function detail(j){
       </div>` : ''}
     <div class="actions">
       <a class="btn primary" target="_blank" rel="noopener" href="${esc(j.direct_url||j.url)}">Open the posting</a>
+      <button class="btn primary" onclick="applyStart(event,'${esc(j.id)}')">Apply now</button>
       ${j.resume_download ? `<a class="btn" href="${esc(j.resume_download.download_path)}">Tailored résumé</a>` : ''}
       <button class="btn" onclick="act(event,'${esc(j.id)}','approve')">Approve</button>
       <button class="btn ghost" onclick="act(event,'${esc(j.id)}','reject')">Not for me</button>
@@ -382,7 +436,90 @@ $('#refresh').onclick = async () => {
   $('#refresh').textContent = '↻ Search'; load();
 };
 
-paintChrome(); load(); setInterval(load, 120000);
+/* ---- notifications ---- */
+$('#bell').onclick = async e => { e.stopPropagation();
+  $('#bellfeed').classList.toggle('on');
+  if ($('#bellfeed').classList.contains('on')) bellLoad(); };
+document.addEventListener('click', e => {
+  if (!e.target.closest('.bellwrap')) $('#bellfeed').classList.remove('on'); });
+async function bellLoad(){
+  const d = await fetch('/api/alerts').then(r=>r.json()).catch(()=>({items:[],unread:0}));
+  $('#bellcount').textContent = d.unread || '';
+  $('#bellcount').style.display = d.unread ? 'block' : 'none';
+  $('#bellfeed').innerHTML = (d.items||[]).map(a =>
+    `<div class="ai ${a.acknowledged_at?'ack':''}">
+      ${a.acknowledged_at?'':`<button data-id="${a.id}">ack</button>`}
+      <b>${esc(a.subject)}</b><p>${esc(a.body||'')}</p>
+      <p style="opacity:.6">${esc((a.created_at||'').replace('T',' ').slice(0,16))} UTC</p>
+    </div>`).join('') || '<div class="ai"><b>All quiet.</b><p>Nothing needs you yet.</p></div>';
+  $('#bellfeed').querySelectorAll('button[data-id]').forEach(b => b.onclick = async ev => {
+    ev.stopPropagation(); await fetch(`/api/alerts/${b.dataset.id}/ack`,{method:'POST'}); bellLoad(); });
+}
+
+/* ---- crons ---- */
+async function cronLoad(){
+  const s = await fetch('/api/schedule').then(r=>r.json()).catch(()=>null);
+  if(!s) return;
+  $('#cron').innerHTML = `
+    <span class="chip">⏱ ${s.cycles_utc.join(' · ')} UTC</span>
+    <span class="chip">next in ${s.next.in_hours}h</span>
+    <span class="chip">last: ${esc((s.last&&s.last.cycle_key)||'never')} ${s.last&&s.last.status?`(${s.last.status})`:''}</span>
+    ${s.state==='paused' ? `<button class="chip" id="cronres">▶ Resume automation</button>`
+                         : `<button class="chip" id="cronpause">⏸ Pause automation</button>`}`;
+  const p = $('#cronpause'), r = $('#cronres');
+  if(p) p.onclick = async () => { await fetch('/api/schedule/pause',{method:'POST'}); cronLoad(); };
+  if(r) r.onclick = async () => { await fetch('/api/schedule/resume',{method:'POST'}); cronLoad(); };
+}
+
+/* ---- apply session ---- */
+const PHASE = {
+  starting:  ['rec','I\'m opening your Chrome','one approved posting, one apply-now link'],
+  recording: ['rec','● I\'m recording you','do the application yourself — I\'m learning this site. Ctrl+C in the AutomatiQ window or Done here when it\'s in.'],
+  compiling: ['go','✓ hands off — I\'m writing the script for this site',''],
+  ready:     ['go','✓ learned the site','next applications here get the semi-auto treatment'],
+  driving:   ['go','▶ I\'m driving — hands off','I\'ll stop and call you back if anything changes'],
+  handoff:   ['stop','⚠ I need you back','solve the check in the browser, then resume — nothing gets submitted without you'],
+  done:      ['go','✓ session saved','the vault has the cookies; the ledger has the receipt'],
+};
+function paintApply(s){
+  const active = s.phase && s.phase !== 'idle';
+  $('#applybar').classList.toggle('on', !!active);
+  if(!active) return;
+  const [dot, head, sub] = PHASE[s.phase] || ['rec', s.phase, ''];
+  $('#adot').className = 'dot ' + dot;
+  $('#asay').childNodes[0].textContent = head + ' ';
+  $('#asub').textContent = (s.message ? s.message + ' · ' : '') + sub;
+  $('#aresume').style.display  = s.phase==='handoff' ? '' : 'none';
+  $('#atakeover').style.display = s.phase==='driving' ? '' : 'none';
+  $('#afinish').style.display  = ['recording','driving'].includes(s.phase) ? '' : 'none';
+  $('#adone').style.display    = ['recording','compiling','starting'].includes(s.phase) ? '' : 'none';
+  $('#acancel').style.display  = s.phase==='handoff' ? 'none' : '';
+}
+async function applyPoll(){
+  const s = await fetch('/api/apply/state').then(r=>r.json()).catch(()=>null);
+  if(s) paintApply(s);
+}
+async function applyStart(ev, id){
+  ev.stopPropagation();
+  const r = await fetch('/api/apply/start',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({job_id:id, mode:'record'})}).then(x=>x.json());
+  if(r.error){ $('#asay').childNodes[0].textContent = '⚠ ';
+    $('#asub').textContent = r.error; $('#applybar').classList.add('on');
+    setTimeout(()=>applyPoll(), 3000); }
+  else applyPoll();
+}
+$('#afinish').onclick = async () => { await fetch('/api/apply/finish',{method:'POST',
+  headers:{'Content-Type':'application/json'},body:'{"submitted":true}'}); applyPoll(); };
+$('#adone').onclick = async () => { await fetch('/api/apply/finish',{method:'POST',
+  headers:{'Content-Type':'application/json'},body:'{"submitted":false}'}); applyPoll(); };
+$('#acancel').onclick = async () => { await fetch('/api/apply/cancel',{method:'POST'}); applyPoll(); };
+$('#aresume').onclick = async () => { await fetch('/api/apply/resume',{method:'POST'}); applyPoll(); };
+$('#atakeover').onclick = async () => { await fetch('/api/apply/takeover',{method:'POST'}); applyPoll(); };
+
+paintChrome(); load(); applyPoll(); bellLoad(); cronLoad();
+setInterval(load, 120000); setInterval(applyPoll, 2500);
+setInterval(bellLoad, 45000); setInterval(cronLoad, 60000);
 </script>
 </body>
 </html>

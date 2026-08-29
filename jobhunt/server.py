@@ -32,7 +32,8 @@ from types import SimpleNamespace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import agent, career, db, tailor
+from . import agent, career, db, notify, tailor
+from . import apply_engine, sessions
 
 BRAND = "RHOBEAR Finds"
 HOST = os.environ.get("FINDS_HOST", "127.0.0.1")
@@ -172,14 +173,46 @@ def _start_refresh() -> dict:
     def worker():
         try:
             from .worker import run_cycle
-            career.refresh_now()
+            out = career.refresh_now()
+            # The owner should not have to watch a dashboard to know the board moved.
+            if isinstance(out, dict) and out.get("ranked"):
+                notify.push("Board refresh complete",
+                            f"{out.get('new_jobs', 0)} new postings, {out.get('ranked', 0)} "
+                            f"re-graded. Check the bell for today's best.",
+                            payload={"stats": out})
         except Exception as exc:                  # noqa: BLE001
             _refresh_state["error"] = str(exc)
+            notify.push("Refresh failed", f"The worker cycle failed: {exc}",
+                        priority="high")
         finally:
             _refresh_state["running"] = False
 
     threading.Thread(target=worker, daemon=True, name="finds-refresh").start()
     return {"started": True, "running": True}
+
+
+def _schedule() -> dict:
+    """The crons, made visible: three fixed daily cycles plus catch-up on boot."""
+    import datetime
+    con = db.connect()
+    last = con.execute("SELECT cycle_key, status, started_at, completed_at, error "
+                       "FROM run_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
+    state = db.get_state(con, "career_status", "active")
+    con.close()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    runs = ["08:00", "13:00", "18:00"]
+    upcoming = []
+    for t in runs:
+        h, m = map(int, t.split(":"))
+        cand = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if cand <= now:
+            cand += datetime.timedelta(days=1)
+        upcoming.append({"utc": t, "in_hours": round((cand - now).total_seconds() / 3600, 1)})
+    upcoming.sort(key=lambda x: x["in_hours"])
+    return {"state": state,
+            "cycles_utc": runs, "next": upcoming[0], "upcoming": upcoming,
+            "last": dict(last) if last else None,
+            "refresh_running": _refresh_state["running"]}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -217,6 +250,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/jobs":
                 return self._send(200, _query_cards(
                     q.get("track", ["all"])[0], int(q.get("limit", ["60"])[0])))
+            if path == "/api/schedule":
+                return self._send(200, _schedule())
+            if path == "/api/alerts":
+                return self._send(200, {"unread": notify.unread_count(),
+                                        "items": notify.feed()})
+            if path == "/api/apply/state":
+                return self._send(200, {**apply_engine.state(),
+                                        "sessions": sessions.summary()})
             if path.startswith("/api/jobs/"):
                 jid = unquote(path.split("/")[3])
                 card = _one_card(jid)
@@ -267,6 +308,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, out)
             if path == "/api/refresh":
                 return self._send(200, _start_refresh())
+            if path == "/api/schedule/pause":
+                return self._send(200, career.pause())
+            if path == "/api/schedule/resume":
+                return self._send(200, career.resume_agent())
+            if path.startswith("/api/alerts/") and path.endswith("/ack"):
+                aid = int(path.split("/")[3])
+                return self._send(200, {"acknowledged": notify.acknowledge(aid)})
+            if path == "/api/apply/start":
+                body = self._body()
+                jid = str(body.get("job_id", ""))
+                mode = body.get("mode", "record")
+                if not jid:
+                    return self._send(400, {"error": "job_id required"})
+                out = apply_engine.start(jid, mode)
+                if out.get("error"):
+                    return self._send(409, out)
+                return self._send(200, out)
+            if path == "/api/apply/finish":
+                return self._send(200, apply_engine.finish(
+                    submitted=bool(self._body().get("submitted"))))
+            if path == "/api/apply/cancel":
+                return self._send(200, apply_engine.cancel())
+            if path == "/api/apply/resume":
+                return self._send(200, apply_engine.resume())
+            if path == "/api/apply/takeover":
+                return self._send(200, apply_engine.take_over())
             parts = path.strip("/").split("/")
             if len(parts) == 4 and parts[0] == "api" and parts[1] == "jobs":
                 jid, action = unquote(parts[2]), parts[3]
@@ -289,6 +356,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve():
+    # A restart mid-cycle leaves 'running' rows behind; name them honestly.
+    con = db.connect()
+    con.execute("UPDATE run_cycles SET status='interrupted', completed_at=? "
+                "WHERE status='running'", (db.now(),))
+    con.commit()
+    con.close()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"{BRAND} on http://{HOST}:{PORT}/  (tracks: earn · chase)")
     server.serve_forever()

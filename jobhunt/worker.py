@@ -23,14 +23,18 @@ def run_cycle(trigger='scheduled'):
   c.commit(); c.close(); c=None
   c=db.connect()
   for job in ranked:
-   if job['verdict'] in ('APPLY_NOW','APPLY_BRIDGE'):
+   if job['verdict'] in ('APPLY_NOW','APPLY_BRIDGE','EARN_NOW'):
     jid=job.get('id')
     if jid:
      c.commit(); c.close()
      art=career.tailor_resume(jid)
      c=db.connect()
-     label=job['verdict']; priority='high' if label=='APPLY_NOW' else 'normal'
-     c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,priority,f"{label}: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
+     label=job['verdict']; priority='high' if label in ('APPLY_NOW','EARN_NOW') else 'normal'
+     subject=f"{label}: {job['title']} at {job['company']}"
+     c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,priority,subject,f"Fit {job['fit']}, odds {job.get('odds')}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
+     if c.execute("select changes()").fetchone()[0]:
+      from . import notify
+      notify.push(subject, f"Fit {job['fit']}, odds {job.get('odds')}. Open the dashboard to apply.", payload={'job_id': jid, 'verdict': label}, job_id=jid, priority=priority)
   c.execute('update run_cycles set status=?,completed_at=?,stats=? where cycle_key=?',('complete',db.now(),json.dumps(stats),key)); c.commit(); c.close(); return {'status':'complete',**stats}
  except Exception as exc:
   c.execute('update run_cycles set status=?,completed_at=?,error=? where cycle_key=?',('failed',db.now(),str(exc),key)); c.commit(); c.close(); raise

@@ -313,6 +313,12 @@ def migrate(con: sqlite3.Connection) -> None:
     """)
     _ensure_columns(con, "jobs", JOB_ADDITIONS)
     _ensure_columns(con, "scores", SCORE_ADDITIONS)
+    # Local checkouts predate the approval-ledger columns; the VPS got them at
+    # deploy time. Additive, so both shapes converge.
+    _ensure_columns(con, "applications", {
+        "created_at": "TEXT",
+        "updated_at": "TEXT",
+    })
     con.executescript(SCHEMA)
     if get_state(con, "legacy_scores_invalidated") is None:
         con.execute("UPDATE scores SET stale=1 WHERE profile_hash IS NULL OR evidence_hash IS NULL OR filter_hash IS NULL OR posting_hash IS NULL")
