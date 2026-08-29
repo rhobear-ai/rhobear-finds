@@ -1,0 +1,9 @@
+[Unit]
+Description=Career agent reboot catch-up cycle
+
+[Timer]
+OnBootSec=5min
+Unit=rhobear-career-worker.service
+
+[Install]
+WantedBy=timers.target

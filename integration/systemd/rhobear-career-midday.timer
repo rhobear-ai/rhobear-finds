@@ -1,0 +1,10 @@
+[Unit]
+Description=Career agent midday cycle
+
+[Timer]
+OnCalendar=*-*-* 13:00:00 UTC
+Persistent=true
+Unit=rhobear-career-worker.service
+
+[Install]
+WantedBy=timers.target
