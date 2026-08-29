@@ -4,7 +4,7 @@ import argparse, json
 from . import db, candidate, evidence
 
 HARD=["door to door","door-to-door","field sales","outside sales","territory sales","canvass","commission only","commission-only","sdr","bdr","sales development representative","business development representative","field sales manager","territory manager"]
-LANE_TERMS={"solutions":["solutions engineer","sales engineer","forward deployed","implementation","customer engineer","technical account","professional services","developer advocate"],"platform":["ai platform","agent","llm","ai product","technical program","integration engineer"],"operations":["revenue operations","revops","business systems","sales enablement","web production","digital operations","customer operations","sales operations"]}
+LANE_TERMS={"solutions":["solutions engineer","sales engineer","forward deployed","implementation","customer engineer","technical account","professional services","developer advocate"],"platform":["ai platform","agent","llm","ai product","technical program","integration engineer"],"operations":["revenue operations","revops","business systems","sales enablement","web production","digital operations","customer operations","sales operations","operations manager","office manager","general manager","venue manager","theater manager","production manager"]}
 def load_filters(): return candidate.filters()
 def prefilter(rows,f=None):
     f=f or load_filters(); inc=[x.lower() for x in f.get("title_any",[])]; exc=[x.lower() for x in f.get("title_none",[])]; out=[]
