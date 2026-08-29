@@ -1,0 +1,52 @@
+# Which boards to pull. Every entry is a public ATS token - the slug in the company's
+# careers URL. Add a company by adding its token; there is nothing else to configure.
+#
+# Find a company's token:
+#   careers page is job-boards.greenhouse.io/ACME    -> greenhouse: acme
+#   careers page is jobs.ashbyhq.com/acme            -> ashby: acme
+#   careers page is jobs.lever.co/acme               -> lever: acme
+#   careers page is apply.workable.com/acme          -> workable: acme
+#   careers page is jobs.smartrecruiters.com/Acme    -> smartrecruiters: Acme
+#
+# Seeded with AI/infra/dev-tools companies. Replace with the ones you actually want.
+
+greenhouse:
+  - anthropic
+  - stripe
+  - databricks
+  - figma
+  - cloudflare
+  - discord
+  - robinhood
+  - airbnb
+  - coinbase
+  - scaleai
+  - reddit
+  - airtable
+  - gitlab
+  - twilio
+
+ashby:
+  - openai
+  - ramp
+  - linear
+  - vercel
+  - replit
+  - modal
+  - deel
+  - supabase
+
+lever:
+  - palantir
+
+workable:
+  - hotjar
+
+
+# tag filter, or "" for every remote listing
+remoteok:
+  - "python,ai,machine-learning,backend,devops"
+
+# "" = newest Who is Hiring thread
+hackernews:
+  - ""
