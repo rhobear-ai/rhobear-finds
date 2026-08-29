@@ -1,0 +1,20 @@
+"""Idempotent scheduled career cycle."""
+from __future__ import annotations
+import datetime, json
+from . import db, evidence, score, career
+def run_cycle(trigger='scheduled'):
+ c=db.connect(); state=db.get_state(c,'career_status','active')
+ if state in ('paused','hired'): c.close(); return {'status':'skipped','state':state}
+ key=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H')+'-'+trigger
+ if c.execute('select 1 from run_cycles where cycle_key=?',(key,)).fetchone(): c.close(); return {'status':'already_done','cycle_key':key}
+ c.execute('insert into run_cycles(cycle_key,trigger,status,started_at) values(?,?,?,?)',(key,trigger,'running',db.now())); c.commit()
+ try:
+  ev=evidence.sync(c); ranked=score.run(limit=400,rescore_stale=True); stats={'evidence':ev,'ranked':len(ranked)}
+  for job in ranked:
+   if job['verdict']=='APPLY_NOW':
+    jid=c.execute('select id from jobs where company=? and title=?',(job['company'],job['title'])).fetchone(); jid=jid[0] if jid else None
+    if jid: art=career.tailor_resume(jid); c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,'high',f"APPLY_NOW: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
+  c.execute('update run_cycles set status=?,completed_at=?,stats=? where cycle_key=?',('complete',db.now(),json.dumps(stats),key)); c.commit(); c.close(); return {'status':'complete',**stats}
+ except Exception as exc:
+  c.execute('update run_cycles set status=?,completed_at=?,error=? where cycle_key=?',('failed',db.now(),str(exc),key)); c.commit(); c.close(); raise
+if __name__=='__main__': print(json.dumps(run_cycle(),indent=2))

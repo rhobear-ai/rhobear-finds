@@ -1,85 +1,403 @@
-"""SQLite store. One row per posting, one row per application attempt."""
-import sqlite3, pathlib, datetime
+"""SQLite persistence for the career operating system.
 
-DB_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "jobs.db"
+The migration is deliberately additive: the original harvested jobs and 185 scores stay
+available, while every derived decision gains provenance hashes and stale-state tracking.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import pathlib
+import sqlite3
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEFAULT_DB = ROOT / "data" / "jobs.db"
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
-    id            TEXT PRIMARY KEY,      -- provider:token:jobid
-    provider      TEXT NOT NULL,
-    company       TEXT NOT NULL,
-    title         TEXT NOT NULL,
-    location      TEXT,
-    remote        INTEGER DEFAULT 0,
-    url           TEXT NOT NULL,
-    description   TEXT,
-    posted_at     TEXT,
-    first_seen    TEXT NOT NULL,
-    last_seen     TEXT NOT NULL
+  id INTEGER PRIMARY KEY,
+  provider TEXT NOT NULL,
+  external_id TEXT,
+  company TEXT NOT NULL,
+  title TEXT NOT NULL,
+  location TEXT,
+  remote INTEGER DEFAULT 0,
+  url TEXT NOT NULL,
+  description TEXT,
+  first_seen TEXT NOT NULL,
+  last_seen TEXT NOT NULL,
+  direct_url TEXT,
+  salary_min INTEGER,
+  salary_max INTEGER,
+  salary_currency TEXT,
+  compensation_text TEXT,
+  employment_type TEXT,
+  travel_percent INTEGER,
+  management_scope TEXT,
+  lane TEXT,
+  posting_hash TEXT,
+  UNIQUE(provider, external_id),
+  UNIQUE(provider, url)
 );
 
 CREATE TABLE IF NOT EXISTS scores (
-    job_id        TEXT PRIMARY KEY REFERENCES jobs(id),
-    fit           INTEGER NOT NULL,      -- 0-100
-    verdict       TEXT NOT NULL,         -- STRONG | WORTH_IT | STRETCH | NO
-    reasons       TEXT,
-    gaps          TEXT,
-    hooks         TEXT,                  -- specific evidence from HIS docs to lead with
-    model         TEXT,
-    scored_at     TEXT NOT NULL
+  job_id INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
+  fit INTEGER NOT NULL DEFAULT 0,
+  verdict TEXT NOT NULL DEFAULT 'PASS',
+  reasons TEXT NOT NULL DEFAULT '[]',
+  gaps TEXT NOT NULL DEFAULT '[]',
+  hooks TEXT NOT NULL DEFAULT '[]',
+  model TEXT,
+  scored_at TEXT,
+  capability_fit INTEGER,
+  evidence_strength INTEGER,
+  transition_risk INTEGER,
+  compatibility INTEGER,
+  interview_probability INTEGER,
+  lane TEXT,
+  blocker TEXT,
+  study_plan TEXT NOT NULL DEFAULT '[]',
+  profile_hash TEXT,
+  evidence_hash TEXT,
+  filter_hash TEXT,
+  posting_hash TEXT,
+  stale INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS applications (
-    job_id        TEXT PRIMARY KEY REFERENCES jobs(id),
-    status        TEXT NOT NULL,         -- queued|sent|replied|screen|onsite|offer|rejected|dead
-    cv_path       TEXT,
-    letter_path   TEXT,
-    contact_name  TEXT,
-    contact_email TEXT,
-    sent_at       TEXT,
-    followup_1    TEXT,
-    followup_2    TEXT,
-    notes         TEXT,
-    updated_at    TEXT NOT NULL
+  id INTEGER PRIMARY KEY,
+  job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'discovered',
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(job_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company);
-CREATE INDEX IF NOT EXISTS idx_scores_fit   ON scores(fit DESC);
+CREATE TABLE IF NOT EXISTS job_snapshots (
+  id INTEGER PRIMARY KEY,
+  job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  posting_hash TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  captured_at TEXT NOT NULL,
+  UNIQUE(job_id, posting_hash)
+);
+
+CREATE TABLE IF NOT EXISTS evidence_claims (
+  claim_id TEXT PRIMARY KEY,
+  competency TEXT NOT NULL,
+  claim TEXT NOT NULL,
+  ownership_role TEXT NOT NULL,
+  production_status TEXT NOT NULL,
+  evidence_date TEXT,
+  confidence TEXT NOT NULL,
+  public_safety TEXT NOT NULL,
+  transferable_skills TEXT NOT NULL DEFAULT '[]',
+  sources TEXT NOT NULL DEFAULT '[]',
+  source_status TEXT NOT NULL DEFAULT 'unverified',
+  claim_hash TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS skill_grades (
+  competency TEXT PRIMARY KEY,
+  grade TEXT NOT NULL,
+  evidence_confidence INTEGER NOT NULL,
+  market_readiness INTEGER NOT NULL,
+  rationale TEXT NOT NULL,
+  evidence_claim_ids TEXT NOT NULL DEFAULT '[]',
+  evidence_hash TEXT NOT NULL,
+  graded_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS company_research (
+  id INTEGER PRIMARY KEY,
+  job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  company TEXT NOT NULL,
+  dossier TEXT NOT NULL,
+  sources TEXT NOT NULL DEFAULT '[]',
+  researched_at TEXT NOT NULL,
+  expires_at TEXT,
+  research_hash TEXT NOT NULL,
+  UNIQUE(job_id, research_hash)
+);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+  id INTEGER PRIMARY KEY,
+  job_id INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL,
+  lane TEXT,
+  path TEXT NOT NULL,
+  mime_type TEXT,
+  content_hash TEXT NOT NULL,
+  profile_hash TEXT,
+  evidence_hash TEXT,
+  posting_hash TEXT,
+  public_safety TEXT NOT NULL DEFAULT 'private',
+  created_at TEXT NOT NULL,
+  UNIQUE(kind, path, content_hash)
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id INTEGER PRIMARY KEY,
+  job_id INTEGER REFERENCES jobs(id) ON DELETE CASCADE,
+  priority TEXT NOT NULL DEFAULT 'normal',
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  payload TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  surfaced_at TEXT,
+  acknowledged_at TEXT,
+  UNIQUE(job_id, subject)
+);
+
+CREATE TABLE IF NOT EXISTS agent_events (
+  id INTEGER PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  job_id INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+  details TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS run_cycles (
+  id INTEGER PRIMARY KEY,
+  cycle_key TEXT NOT NULL UNIQUE,
+  trigger TEXT NOT NULL,
+  status TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  completed_at TEXT,
+  stats TEXT NOT NULL DEFAULT '{}',
+  error TEXT
+);
+
+CREATE TABLE IF NOT EXISTS system_state (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_jobs_last_seen ON jobs(last_seen);
+CREATE INDEX IF NOT EXISTS idx_jobs_lane ON jobs(lane);
+CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores(stale, verdict, fit DESC);
+CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
+CREATE INDEX IF NOT EXISTS idx_alerts_pending ON alerts(surfaced_at, acknowledged_at, priority);
+CREATE INDEX IF NOT EXISTS idx_snapshots_job ON job_snapshots(job_id, captured_at DESC);
 """
 
 
-def now():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+JOB_ADDITIONS = {
+    "direct_url": "TEXT",
+    "salary_min": "INTEGER",
+    "salary_max": "INTEGER",
+    "salary_currency": "TEXT",
+    "compensation_text": "TEXT",
+    "employment_type": "TEXT",
+    "travel_percent": "INTEGER",
+    "management_scope": "TEXT",
+    "lane": "TEXT",
+    "posting_hash": "TEXT",
+}
+
+SCORE_ADDITIONS = {
+    "capability_fit": "INTEGER",
+    "evidence_strength": "INTEGER",
+    "transition_risk": "INTEGER",
+    "compatibility": "INTEGER",
+    "interview_probability": "INTEGER",
+    "lane": "TEXT",
+    "blocker": "TEXT",
+    "study_plan": "TEXT NOT NULL DEFAULT '[]'",
+    "profile_hash": "TEXT",
+    "evidence_hash": "TEXT",
+    "filter_hash": "TEXT",
+    "posting_hash": "TEXT",
+    "stale": "INTEGER NOT NULL DEFAULT 1",
+}
 
 
-def connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB_PATH, timeout=30)
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA journal_mode=WAL")   # concurrent readers + one writer
-    con.execute("PRAGMA busy_timeout=30000")
+def now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def stable_hash(value: Any) -> str:
+    if isinstance(value, bytes):
+        raw = value
+    elif isinstance(value, str):
+        raw = value.encode("utf-8")
+    else:
+        raw = json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _columns(con: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+
+
+def _ensure_columns(con: sqlite3.Connection, table: str, additions: Mapping[str, str]) -> None:
+    have = _columns(con, table)
+    for name, declaration in additions.items():
+        if name not in have:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {declaration}")
+
+
+def migrate(con: sqlite3.Connection) -> None:
+    # Existing installations predate the extended columns, so add those before
+    # executing indexes that reference them.
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS jobs (
+      id INTEGER PRIMARY KEY, provider TEXT NOT NULL, external_id TEXT,
+      company TEXT NOT NULL, title TEXT NOT NULL, location TEXT, remote INTEGER DEFAULT 0,
+      url TEXT NOT NULL, description TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
+      UNIQUE(provider, external_id), UNIQUE(provider, url)
+    );
+    CREATE TABLE IF NOT EXISTS scores (
+      job_id INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
+      fit INTEGER NOT NULL DEFAULT 0, verdict TEXT NOT NULL DEFAULT 'PASS',
+      reasons TEXT NOT NULL DEFAULT '[]', gaps TEXT NOT NULL DEFAULT '[]',
+      hooks TEXT NOT NULL DEFAULT '[]', model TEXT, scored_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS applications (
+      id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'discovered', notes TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(job_id)
+    );
+    """)
+    _ensure_columns(con, "jobs", JOB_ADDITIONS)
+    _ensure_columns(con, "scores", SCORE_ADDITIONS)
     con.executescript(SCHEMA)
+    if get_state(con, "legacy_scores_invalidated") is None:
+        con.execute("UPDATE scores SET stale=1 WHERE profile_hash IS NULL OR evidence_hash IS NULL OR filter_hash IS NULL OR posting_hash IS NULL")
+        set_state(con, "legacy_scores_invalidated", True)
+    if get_state(con, "career_status") is None:
+        set_state(con, "career_status", "active")
+    con.commit()
+
+
+def connect(path: str | pathlib.Path | None = None) -> sqlite3.Connection:
+    db_path = pathlib.Path(path) if path else DEFAULT_DB
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(db_path, timeout=30)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA busy_timeout=30000")
+    con.execute("PRAGMA foreign_keys=ON")
+    migrate(con)
     return con
 
 
-def upsert_jobs(con, rows):
-    """rows: list of dicts. Returns (new, seen_again)."""
-    new = again = 0
-    ts = now()
-    for r in rows:
-        cur = con.execute("SELECT 1 FROM jobs WHERE id=?", (r["id"],))
-        if cur.fetchone():
-            con.execute("UPDATE jobs SET last_seen=? WHERE id=?", (ts, r["id"]))
-            again += 1
+def posting_hash(row: Mapping[str, Any]) -> str:
+    return stable_hash({
+        "provider": row.get("provider"),
+        "external_id": row.get("external_id"),
+        "company": row.get("company"),
+        "title": row.get("title"),
+        "location": row.get("location"),
+        "remote": bool(row.get("remote")),
+        "url": row.get("url"),
+        "description": row.get("description"),
+        "salary_min": row.get("salary_min"),
+        "salary_max": row.get("salary_max"),
+        "employment_type": row.get("employment_type"),
+        "travel_percent": row.get("travel_percent"),
+    })
+
+
+def _row_id(con: sqlite3.Connection, provider: str, external_id: str | None, url: str) -> int:
+    if external_id:
+        row = con.execute("SELECT id FROM jobs WHERE provider=? AND external_id=?", (provider, external_id)).fetchone()
+        if row:
+            return int(row[0])
+    row = con.execute("SELECT id FROM jobs WHERE provider=? AND url=?", (provider, url)).fetchone()
+    if not row:
+        raise RuntimeError("upserted job could not be reloaded")
+    return int(row[0])
+
+
+def upsert_jobs(con: sqlite3.Connection, rows: Iterable[Mapping[str, Any]]) -> tuple[int, int]:
+    created = seen = 0
+    timestamp = now()
+    for source in rows:
+        row = dict(source)
+        provider = str(row.get("provider") or "unknown")
+        external_id = str(row.get("external_id") or row.get("id") or row.get("url"))
+        url = str(row.get("url") or "")
+        if not url:
+            continue
+        before = con.execute(
+            "SELECT id,posting_hash FROM jobs WHERE (provider=? AND external_id=?) OR (provider=? AND url=?) LIMIT 1",
+            (provider, external_id, provider, url),
+        ).fetchone()
+        phash = posting_hash({**row, "provider": provider, "external_id": external_id})
+        values = (
+            provider, external_id, str(row.get("company") or "Unknown"), str(row.get("title") or "Untitled"),
+            str(row.get("location") or ""), int(bool(row.get("remote"))), url,
+            str(row.get("description") or ""), timestamp, timestamp,
+            str(row.get("direct_url") or url), row.get("salary_min"), row.get("salary_max"),
+            row.get("salary_currency") or "USD", row.get("compensation_text"), row.get("employment_type"),
+            row.get("travel_percent"), row.get("management_scope"), row.get("lane"), phash,
+        )
+        con.execute(
+            """INSERT INTO jobs
+               (provider,external_id,company,title,location,remote,url,description,first_seen,last_seen,
+                direct_url,salary_min,salary_max,salary_currency,compensation_text,employment_type,
+                travel_percent,management_scope,lane,posting_hash)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(provider,external_id) DO UPDATE SET
+                 company=excluded.company,title=excluded.title,location=excluded.location,
+                 remote=excluded.remote,url=excluded.url,description=excluded.description,last_seen=excluded.last_seen,
+                 direct_url=excluded.direct_url,salary_min=COALESCE(excluded.salary_min,jobs.salary_min),
+                 salary_max=COALESCE(excluded.salary_max,jobs.salary_max),
+                 salary_currency=COALESCE(excluded.salary_currency,jobs.salary_currency),
+                 compensation_text=COALESCE(excluded.compensation_text,jobs.compensation_text),
+                 employment_type=COALESCE(excluded.employment_type,jobs.employment_type),
+                 travel_percent=COALESCE(excluded.travel_percent,jobs.travel_percent),
+                 management_scope=COALESCE(excluded.management_scope,jobs.management_scope),
+                 lane=COALESCE(excluded.lane,jobs.lane),posting_hash=excluded.posting_hash""",
+            values,
+        )
+        job_id = _row_id(con, provider, external_id, url)
+        payload = {k: row.get(k) for k in sorted(row)}
+        payload.update({"provider": provider, "external_id": external_id, "posting_hash": phash})
+        con.execute(
+            "INSERT OR IGNORE INTO job_snapshots(job_id,posting_hash,payload,captured_at) VALUES (?,?,?,?)",
+            (job_id, phash, json.dumps(payload, ensure_ascii=False, default=str), timestamp),
+        )
+        if before:
+            seen += 1
+            if before["posting_hash"] != phash:
+                con.execute("UPDATE scores SET stale=1 WHERE job_id=?", (job_id,))
         else:
-            con.execute(
-                """INSERT INTO jobs (id,provider,company,title,location,remote,url,
-                   description,posted_at,first_seen,last_seen)
-                   VALUES (:id,:provider,:company,:title,:location,:remote,:url,
-                           :description,:posted_at,:ts,:ts)""",
-                {**{"description": None, "posted_at": None, "location": None, "remote": 0},
-                 **r, "ts": ts},
-            )
-            new += 1
+            created += 1
     con.commit()
-    return new, again
+    return created, seen
+
+
+def get_state(con: sqlite3.Connection, key: str, default: Any = None) -> Any:
+    row = con.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()
+    if not row:
+        return default
+    try:
+        return json.loads(row[0])
+    except (json.JSONDecodeError, TypeError):
+        return row[0]
+
+
+def set_state(con: sqlite3.Connection, key: str, value: Any) -> None:
+    encoded = json.dumps(value, ensure_ascii=False, default=str)
+    con.execute(
+        """INSERT INTO system_state(key,value,updated_at) VALUES (?,?,?)
+           ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at""",
+        (key, encoded, now()),
+    )
+
+
+def event(con: sqlite3.Connection, event_type: str, details: Any = None, job_id: int | None = None) -> int:
+    cur = con.execute(
+        "INSERT INTO agent_events(event_type,job_id,details,created_at) VALUES (?,?,?,?)",
+        (event_type, job_id, json.dumps(details or {}, ensure_ascii=False, default=str), now()),
+    )
+    con.commit()
+    return int(cur.lastrowid)

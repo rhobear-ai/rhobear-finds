@@ -1,8 +1,12 @@
 data/*.db
-out/
+data/*.json
+out/generated/
+out/qa/
 documents/
 config/profile.md
-config/filters.json
 .env
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+*.log

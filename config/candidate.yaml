@@ -1,0 +1,140 @@
+version: 1
+updated_at: 2026-08-29
+identity:
+  name: Dearien Campbell
+  location: Anaheim, California
+  phone: "(214) 813-9420"
+  email: Dearien@Sunsponge.co
+  linkedin: https://www.linkedin.com/in/deariencampbell
+  github: https://github.com/deariencampbell1-sys
+  languages: [English, Spanish]
+  education: Self-taught; no college degree
+positioning:
+  headline: Technical operator building AI systems for real business and revenue teams
+  thesis: >-
+    Dearien combines fifteen years of sales, training, and operating experience with
+    independently built AI, automation, infrastructure, and customer-delivery systems.
+  engineering_context: >-
+    Technical work was completed as founder and owner-operated product work, frequently
+    using AI-assisted development workflows. It is not represented as salaried engineering
+    employment or as unaided hand-coding.
+constraints:
+  total_comp_floor_usd: 120000
+  employment_types: [full_time, contract_to_hire]
+  remote_preferred: true
+  onsite_regions: [Anaheim, Orange County, Irvine, Los Angeles, Long Beach, San Diego]
+  max_travel_percent: 25
+  exclude:
+    - door-to-door sales
+    - field sales
+    - territory sales
+    - outside sales
+    - canvassing
+    - commission-only work
+    - SDR or BDR roles
+    - field-level sales management
+lanes:
+  solutions:
+    weight: 50
+    titles:
+      - Forward Deployed Engineer
+      - Solutions Engineer
+      - Sales Engineer
+      - AI Solutions Consultant
+      - Implementation Engineer
+      - Technical Account Manager
+      - Customer Engineer
+      - Professional Services Engineer
+      - Developer Advocate
+  platform:
+    weight: 30
+    titles:
+      - AI Platform Engineer
+      - Agent Systems Engineer
+      - LLM Operations Engineer
+      - AI Product Engineer
+      - Technical Product Manager
+      - AI Technical Program Manager
+      - Integration Engineer
+  operations:
+    weight: 20
+    titles:
+      - Sales Enablement Manager
+      - Revenue Operations Manager
+      - Business Systems Manager
+      - Sales Operations Manager
+      - Web Production Manager
+      - Digital Operations Manager
+      - Customer Operations Manager
+      - Implementation Program Manager
+history:
+  - company: Sun Sponge
+    title: Founder and CEO
+    location: Dallas, Texas
+    start: 2024-04
+    end: present
+    verified_points:
+      - Built branding, websites, sales collateral, phone systems, AI assistants, and operational applications.
+      - Delivered end-to-end small-business launch systems, including OC Booth Rental and Tommy Labs.
+  - company: Fusion Power
+    title: Sales Manager
+    location: Chandler, Arizona / Dallas, Texas
+    start: 2023-04
+    end: 2024-04
+    verified_points:
+      - Coached a first-time representative who became Sales Rep of the Year.
+      - Designed operating procedures, scripts, and training programs.
+  - company: Strapped Hippy
+    title: Founder and Owner
+    location: Mesa, Arizona
+    start: 2016-04
+    end: 2018-04
+    verified_points:
+      - Built and operated the business as founder.
+  - company: SolarCity
+    title: Sales Representative
+    location: Phoenix, Arizona
+    start: 2014-04
+    end: 2016-04
+    verified_points:
+      - Carried a direct consumer-sales quota.
+  - company: Freedom / Drivn Communications
+    title: Sales Manager
+    location: Tempe, Arizona / Fort Worth, Texas
+    start: 2013-04
+    end: 2014-04
+    verified_points:
+      - Opened the Fort Worth office from scratch.
+  - company: Vivint
+    title: Sales Representative to Sales Trainer
+    location: Multiple locations
+    start: 2011-04
+    end: 2013-04
+    verified_points:
+      - Promoted to Sales Trainer after the first summer.
+  - company: DNR Medical Billing
+    title: Collections Recovery
+    location: Mesa, Arizona
+    start: 2009-04
+    end: 2011-04
+    verified_points:
+      - Acquired a physician client through presentations and direct outreach.
+references:
+  - name: Jared Gillespie
+    role: CEO, Fusion Power
+  - name: Bradley Mortensen
+    role: CEO, RepCard
+public_policy:
+  mode: sanitized
+  allow:
+    - public repository links
+    - public product links
+    - redacted screenshots
+    - architecture summaries
+    - reproducible aggregate metrics
+  deny:
+    - secrets or credential locations
+    - private repository URLs
+    - private endpoints or IP addresses
+    - customer-sensitive information
+    - exploit instructions
