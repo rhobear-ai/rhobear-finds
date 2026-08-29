@@ -163,6 +163,22 @@ CREATE TABLE IF NOT EXISTS agent_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS application_events (
+  id INTEGER PRIMARY KEY,
+  job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  event_type TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT 'system',
+  details TEXT NOT NULL DEFAULT '{}',
+  job_hash TEXT,
+  profile_hash TEXT,
+  evidence_hash TEXT,
+  resume_hash TEXT,
+  browser_run_id TEXT,
+  result TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS run_cycles (
   id INTEGER PRIMARY KEY,
   cycle_key TEXT NOT NULL UNIQUE,
@@ -186,6 +202,7 @@ CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores(stale, verdict, fit DESC);
 CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
 CREATE INDEX IF NOT EXISTS idx_alerts_pending ON alerts(surfaced_at, acknowledged_at, priority);
 CREATE INDEX IF NOT EXISTS idx_snapshots_job ON job_snapshots(job_id, captured_at DESC);
+CREATE INDEX IF NOT EXISTS idx_application_events_job ON application_events(job_id, created_at DESC);
 """
 
 
@@ -416,6 +433,24 @@ def event(con: sqlite3.Connection, event_type: str, details: Any = None, job_id:
     cur = con.execute(
         "INSERT INTO agent_events(event_type,job_id,details,created_at) VALUES (?,?,?,?)",
         (event_type, job_id, json.dumps(details or {}, ensure_ascii=False, default=str), now()),
+    )
+    con.commit()
+    return int(cur.lastrowid)
+
+
+def application_event(con: sqlite3.Connection, job_id: str, event_type: str, *, actor: str = "system",
+                      details: Any = None, result: str | None = None, error: str | None = None,
+                      browser_run_id: str | None = None, resume_hash: str | None = None) -> int:
+    """Append a tamper-evident application event with current provenance hashes."""
+    job = con.execute("SELECT posting_hash FROM jobs WHERE id=?", (job_id,)).fetchone()
+    score = con.execute("SELECT profile_hash,evidence_hash FROM scores WHERE job_id=?", (job_id,)).fetchone()
+    cur = con.execute(
+        """INSERT INTO application_events
+           (job_id,event_type,actor,details,job_hash,profile_hash,evidence_hash,resume_hash,browser_run_id,result,error,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (job_id, event_type, actor, json.dumps(details or {}, ensure_ascii=False, default=str),
+         job[0] if job else None, score[0] if score else None, score[1] if score else None,
+         resume_hash, browser_run_id, result, error, now()),
     )
     con.commit()
     return int(cur.lastrowid)
