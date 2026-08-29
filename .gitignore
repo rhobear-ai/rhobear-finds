@@ -2,6 +2,9 @@ data/*.db
 data/*.json
 out/generated/
 out/qa/
+out/*.html
+out/*.json
+out/*.log
 documents/
 config/profile.md
 .env
