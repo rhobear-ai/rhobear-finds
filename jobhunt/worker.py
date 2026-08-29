@@ -18,13 +18,14 @@ def run_cycle(trigger='scheduled'):
   c.commit(); c.close(); c=None
   c=db.connect()
   for job in ranked:
-   if job['verdict']=='APPLY_NOW':
+   if job['verdict'] in ('APPLY_NOW','APPLY_BRIDGE'):
     jid=job.get('id')
     if jid:
      c.commit(); c.close()
      art=career.tailor_resume(jid)
      c=db.connect()
-     c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,'high',f"APPLY_NOW: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
+     label=job['verdict']; priority='high' if label=='APPLY_NOW' else 'normal'
+     c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,priority,f"{label}: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
   c.execute('update run_cycles set status=?,completed_at=?,stats=? where cycle_key=?',('complete',db.now(),json.dumps(stats),key)); c.commit(); c.close(); return {'status':'complete',**stats}
  except Exception as exc:
   c.execute('update run_cycles set status=?,completed_at=?,error=? where cycle_key=?',('failed',db.now(),str(exc),key)); c.commit(); c.close(); raise

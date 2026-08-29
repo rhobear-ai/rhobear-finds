@@ -4,10 +4,10 @@ import json
 from . import db, candidate, evidence, score, resume
 def status():
  c=db.connect(); out={"state":db.get_state(c,'career_status','active'),"jobs":c.execute('select count(*) from jobs').fetchone()[0],"scored":c.execute('select count(*) from scores where stale=0').fetchone()[0],"pending_alerts":c.execute('select count(*) from alerts where acknowledged_at is null').fetchone()[0],"applications":c.execute('select count(*) from applications').fetchone()[0]}; c.close(); return out
-def top_jobs(limit=10):
- c=db.connect(); rows=c.execute("select j.id,j.company,j.title,j.direct_url,j.url,j.location,j.salary_min,j.salary_max,j.employment_type,s.fit,s.verdict,s.lane,s.hooks,s.gaps from scores s join jobs j on j.id=s.job_id where s.stale=0 and s.verdict!='PASS' order by s.fit desc limit ?",(limit,)).fetchall(); out=[]
+def top_jobs(limit=10, queue='all'):
+ c=db.connect(); clause="and s.verdict='APPLY_NOW'" if queue=='primary' else "and s.verdict='APPLY_BRIDGE'" if queue=='bridge' else "and s.verdict!='PASS'"; rows=c.execute(f"select j.id,j.company,j.title,j.direct_url,j.url,j.location,j.salary_min,j.salary_max,j.employment_type,s.fit,s.verdict,s.lane,s.hooks,s.gaps,s.reasons from scores s join jobs j on j.id=s.job_id where s.stale=0 {clause} order by case when coalesce(j.salary_max,0)>=120000 then 0 when coalesce(j.salary_max,0)>=50000 then 1 else 2 end,s.fit desc limit ?",(limit,)).fetchall(); out=[]
  for r in rows:
-  x=dict(r); x['hooks']=json.loads(x['hooks'] or '[]'); x['gaps']=json.loads(x['gaps'] or '[]'); out.append(x)
+  x=dict(r); x['hooks']=json.loads(x['hooks'] or '[]'); x['gaps']=json.loads(x['gaps'] or '[]'); x['reasons']=json.loads(x['reasons'] or '[]'); out.append(x)
  c.close(); return out
 def job_details(job_id):
  c=db.connect(); r=c.execute('select j.*,s.* from jobs j left join scores s on s.job_id=j.id where j.id=?',(job_id,)).fetchone(); c.close(); return dict(r) if r else None

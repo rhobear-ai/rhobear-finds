@@ -5,7 +5,7 @@ from . import career
 
 def dispatch(name, args=None):
  a=args or {}; funcs={
-  'career_status':lambda:career.status(), 'career_top_jobs':lambda:career.top_jobs(a.get('limit',10)),
+  'career_status':lambda:career.status(), 'career_top_jobs':lambda:career.top_jobs(a.get('limit',10),a.get('queue','all')),
   'career_refresh_now':lambda:career.refresh_now(), 'career_search':lambda:career.search(a.get('query',''),a.get('limit',10)),
   'career_research_company':lambda:career.research_company(a['job_id']), 'career_job_details':lambda:career.job_details(a['job_id']),
   'career_tailor_resume':lambda:career.tailor_resume(a['job_id']), 'career_get_artifact':lambda:career.get_artifact(a.get('job_id'),a.get('kind','resume')),
@@ -19,7 +19,7 @@ try:
  @mcp.tool()
  def career_status(): return career.status()
  @mcp.tool()
- def career_top_jobs(limit: int = 10): return career.top_jobs(limit)
+ def career_top_jobs(limit: int = 10, queue: str = 'all'): return career.top_jobs(limit,queue)
  @mcp.tool()
  def career_refresh_now(): return career.refresh_now()
  @mcp.tool()
