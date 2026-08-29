@@ -19,7 +19,12 @@ positioning:
     using AI-assisted development workflows. It is not represented as salaried engineering
     employment or as unaided hand-coding.
 constraints:
-  total_comp_floor_usd: 120000
+  compensation_policy:
+    primary_target_usd: 120000
+    primary_priority: highest_fit_and_interview_probability
+    fallback_floor_usd: 50000
+    fallback_conditions: remote_or_immediate_start
+    fallback_purpose: fast_bridge_with_low_transition_cost
   employment_types: [full_time, contract_to_hire]
   remote_preferred: true
   onsite_regions: [Anaheim, Orange County, Irvine, Los Angeles, Long Beach, San Diego]
@@ -33,6 +38,7 @@ constraints:
     - commission-only work
     - SDR or BDR roles
     - field-level sales management
+  transition_priority: speed_to_start_and_ability_to_exit_cleanly
 lanes:
   solutions:
     weight: 50

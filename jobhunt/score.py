@@ -14,6 +14,8 @@ def prefilter(rows,f=None):
         if inc and not any(x in title for x in inc): continue
         if any(x in context for x in f.get("locations_none",[])): continue
         if f.get("locations_any") and not (r["remote"] or any(x in loc for x in f["locations_any"])): continue
+        fallback=f.get("compensation_policy",{}).get("fallback_floor_usd",50000)
+        if r["salary_max"] is not None and r["salary_max"] < fallback: continue
         out.append(r)
     return out
 def lane_for(title):
@@ -21,9 +23,9 @@ def lane_for(title):
 def score_row(row):
     title=(row["title"] or "").lower(); blob=title+" "+(row["description"] or "").lower(); lane=lane_for(title)
     capability=min(100,35+sum(8 for terms in LANE_TERMS.values() for term in terms if term in blob)); evidence=min(100,45+(20 if any(x in blob for x in ["api","integration","customer","production","implementation"]) else 0)+(15 if lane=="operations" else 0))
-    comp=70 if (row["salary_max"] or 0)>=120000 else 25; regions=candidate.load()["constraints"]["onsite_regions"]; compatibility=100 if row["remote"] else 75 if any(x in (row["location"] or "").lower() for x in regions) else 35; risk=max(0,65-(10 if "senior" in title else 0)); fit=round(.30*capability+.25*evidence+.20*compatibility+.15*comp+.10*risk)
-    verdict="APPLY_NOW" if fit>=78 and comp>=70 else "RESEARCH" if fit>=62 else "PREP_FIRST" if fit>=50 else "PASS"; hooks=[c["claim"] for c in candidate.claims().get("claims",[]) if c["competency"] in ("agent_systems","retrieval_rag","infrastructure","customer_delivery","sales_leadership")][:3]
-    return {"fit":fit,"verdict":verdict,"capability_fit":capability,"evidence_strength":evidence,"transition_risk":100-risk,"compatibility":compatibility,"interview_probability":max(5,min(95,fit-5)),"lane":lane,"reasons":[f"{lane} lane; evidence-backed match"],"gaps":[],"hooks":hooks,"blocker":None if verdict!="PASS" else "below locked fit or compensation threshold","study_plan":[]}
+    policy=candidate.load()["constraints"]["compensation_policy"]; primary=policy["primary_target_usd"]; fallback=policy["fallback_floor_usd"]; salary=row["salary_max"] or 0; comp=70 if salary>=primary else 45 if salary>=fallback else 25; regions=candidate.load()["constraints"]["onsite_regions"]; speed=85 if any(x in blob for x in ["immediate","asap","urgent","start date"] ) else 60; compatibility=min(100,(100 if row["remote"] else 75 if any(x in (row["location"] or "").lower() for x in regions) else 35)+round(speed*.15)); risk=max(0,65-(10 if "senior" in title else 0)); fit=round(.30*capability+.25*evidence+.20*compatibility+.15*comp+.10*risk)
+    band="primary_120k" if salary>=primary else "fallback_50k_plus" if salary>=fallback else "salary_unknown"; verdict="APPLY_NOW" if fit>=78 and band=="primary_120k" else "RESEARCH" if fit>=62 else "PREP_FIRST" if fit>=50 else "PASS"; hooks=[c["claim"] for c in candidate.claims().get("claims",[]) if c["competency"] in ("agent_systems","retrieval_rag","infrastructure","customer_delivery","sales_leadership")][:3]
+    return {"fit":fit,"verdict":verdict,"capability_fit":capability,"evidence_strength":evidence,"transition_risk":100-risk,"compatibility":compatibility,"interview_probability":max(5,min(95,fit-5)),"lane":lane,"reasons":[f"{lane} lane; {band}; speed/transition considered"],"gaps":[],"hooks":hooks,"blocker":None if verdict!="PASS" else "below fit or fallback compensation threshold","study_plan":[]}
 def run(limit=400,min_fit=0,workers=1,rescore_stale=True):
     evidence.sync(); con=db.connect(); ph,eh,fh=candidate.profile_hash(),candidate.evidence_hash(),candidate.filter_hash(); where="s.job_id IS NULL OR s.stale=1" if rescore_stale else "s.job_id IS NULL"; rows=prefilter(con.execute(f"SELECT j.* FROM jobs j LEFT JOIN scores s ON s.job_id=j.id WHERE {where}").fetchall())[:limit]
     for row in rows:

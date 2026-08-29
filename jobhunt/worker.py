@@ -13,10 +13,16 @@ def run_cycle(trigger='scheduled'):
   from .harvest import run as harvest_run
   new_jobs, source_failures = harvest_run()
   ranked=score.run(limit=400,rescore_stale=True); stats={'evidence':ev,'new_jobs':new_jobs,'source_failures':len(source_failures),'ranked':len(ranked)}
+  # Release the cycle connection while document generation writes its own
+  # artifact transaction; reopen it for the small alert inserts.
+  c.commit(); c.close(); c=None
+  c=db.connect()
   for job in ranked:
    if job['verdict']=='APPLY_NOW':
-    jid=c.execute('select id from jobs where company=? and title=?',(job['company'],job['title'])).fetchone(); jid=jid[0] if jid else None
-    if jid: art=career.tailor_resume(jid); c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,'high',f"APPLY_NOW: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
+    jid=job.get('id')
+    if jid:
+     art=career.tailor_resume(jid)
+     c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,'high',f"APPLY_NOW: {job['title']} at {job['company']}",f"Fit {job['fit']}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
   c.execute('update run_cycles set status=?,completed_at=?,stats=? where cycle_key=?',('complete',db.now(),json.dumps(stats),key)); c.commit(); c.close(); return {'status':'complete',**stats}
  except Exception as exc:
   c.execute('update run_cycles set status=?,completed_at=?,error=? where cycle_key=?',('failed',db.now(),str(exc),key)); c.commit(); c.close(); raise

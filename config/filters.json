@@ -1,7 +1,7 @@
 {
   "version": 2,
   "_comment": "Evidence-first career search. Technical bridge first, AI/platform operations second, office-side revenue and production management third. No field sales or field-level management.",
-  "total_comp_floor_usd": 120000,
+  "compensation_policy": {"primary_target_usd": 120000, "fallback_floor_usd": 50000, "fallback_requires_remote_or_immediate": true},
   "employment_types": ["full_time", "contract_to_hire"],
   "max_travel_percent": 25,
   "title_any": [
@@ -58,6 +58,12 @@
     ,"digital operations"
     ,"customer operations"
     ,"implementation program"
+    ,"operations manager"
+    ,"office manager"
+    ,"general manager"
+    ,"venue manager"
+    ,"theater manager"
+    ,"production manager"
   ],
   "title_none": [
     "intern",
