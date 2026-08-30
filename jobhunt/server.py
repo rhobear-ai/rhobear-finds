@@ -40,6 +40,7 @@ HOST = os.environ.get("FINDS_HOST", "127.0.0.1")
 # 8787 belongs to RHOBEAR Companion; Finds lives on 8797 (see HANDOFF.md #10).
 PORT = int(os.environ.get("FINDS_PORT", "8797"))
 UI = pathlib.Path(__file__).resolve().parent / "ui" / "dashboard.html"
+ASSETS = pathlib.Path(__file__).resolve().parent / "ui" / "assets"
 
 GEO_LABELS = {
     "home": "Local - SoCal",
@@ -242,6 +243,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/":
                 return self._send(200, UI.read_bytes(), "text/html; charset=utf-8")
+            if path.startswith("/assets/"):
+                return self._asset(path)
             if path == "/portfolio":
                 page, _ = portfolio_page.render(parse_qs(u.query).get("for", [None])[0])
                 return self._send(200, page.encode(), "text/html; charset=utf-8")
@@ -296,6 +299,22 @@ class Handler(BaseHTTPRequestHandler):
             pass
         except Exception as exc:                  # noqa: BLE001
             return self._send(500, {"error": str(exc)})
+
+    def _asset(self, path):
+        """Serve the small, fixed set of static files under jobhunt/ui/assets/
+        (the wordmark, the emblem, the favicon). Bundled read-only assets, not
+        user data — resolve-and-contain guards path traversal regardless."""
+        name = unquote(path[len("/assets/"):])
+        file = (ASSETS / name).resolve()
+        if ASSETS not in file.parents or not file.is_file():
+            return self._send(404, {"error": "not found"})
+        mime = mimetypes.guess_type(str(file))[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_header("Content-Length", str(file.stat().st_size))
+        self.end_headers()
+        self.wfile.write(file.read_bytes())
 
     def _artifact(self, path, q):
         token = q.get("token", [""])[0]

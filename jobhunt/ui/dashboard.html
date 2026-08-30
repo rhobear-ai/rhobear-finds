@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RHOBEAR Finds</title>
+<link rel="icon" type="image/x-icon" href="/assets/finds.ico">
 <style>
 /* Sodium and indigo. Light by default, dark by system, override by toggle. */
 :root{
@@ -39,8 +40,9 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);
   border-bottom:1px solid var(--line);padding:14px 0 0}
 .hrow{max-width:1180px;margin:0 auto;padding:0 clamp(14px,4vw,32px);
   display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{font-size:19px;font-weight:700;letter-spacing:-.02em;margin-right:auto}
+.brand{font-size:19px;font-weight:700;letter-spacing:-.02em;margin-right:auto;display:flex;align-items:center;gap:8px}
 .brand span{color:var(--amber)}
+.brand img{width:22px;height:22px;display:block}
 .pill{font:600 11px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;
   padding:6px 10px;border-radius:999px;background:var(--indigo-soft);color:var(--indigo)}
 .iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--soft);
@@ -184,6 +186,7 @@ body:has(.applybar.on) .fab{bottom:96px}
 .onboard.on{display:block}
 .onboard .wrap2{max-width:640px;margin:0 auto;padding:clamp(24px,6vh,72px) 20px}
 .onboard .brand{font-weight:800;font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+.onboard .brand img{width:26px;height:26px}
 .onboard .brand span{color:var(--amber)}
 .onboard h2{font-size:clamp(20px,4vw,28px);margin:18px 0 10px;letter-spacing:-.02em}
 .onboard p.sub{color:var(--soft);margin:0 0 22px}
@@ -234,7 +237,7 @@ footer.site a{color:var(--amber);text-decoration:none}
 <body>
 <header>
   <div class="hrow">
-    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <div class="brand"><img src="/assets/finds-emblem-transparent.png" alt="">RHOBEAR <span>Finds</span></div>
     <span class="pill" id="state">loading</span>
     <button class="iconbtn" id="theme" title="Light / dark">◐</button>
     <button class="iconbtn" id="refresh" title="Run a search cycle now">↻ Search</button>
@@ -594,7 +597,7 @@ async function obCheck(){
 function obDoor(){
   obShow();
   $('#onbody').innerHTML = `
-    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <div class="brand"><img src="/assets/finds-emblem-transparent.png" alt="">RHOBEAR <span>Finds</span></div>
     <h2>Two doors. Same place: a working board.</h2>
     <p class="sub">Everything after this is built from what you tell me. Nothing is invented, nothing is inflated.</p>
     <div class="doors">
@@ -605,7 +608,7 @@ function obDoor(){
   $('#d-resume').onclick = obResumeDoor;}
 function obResumeDoor(){
   $('#onbody').innerHTML = `
-    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <div class="brand"><img src="/assets/finds-emblem-transparent.png" alt="">RHOBEAR <span>Finds</span></div>
     <h2>Paste the old resume</h2>
     <p class="sub">Plain text is fine. I read it, draft everything, and ask only for what's missing. What isn't stated stays out — I don't invent.</p>
     <textarea id="ob-resume" placeholder="Paste the whole resume here…"></textarea>
@@ -635,7 +638,7 @@ function obRender(q){
   else
     input = `<input id="ob-in" type="${q.type==='number'?'number':'text'}" ${q.default!=null?`placeholder="default: ${esc(String(q.default))}"`:''}>`;
   $('#onbody').innerHTML = `
-    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <div class="brand"><img src="/assets/finds-emblem-transparent.png" alt="">RHOBEAR <span>Finds</span></div>
     <div class="prog">step ${q.step+1} of ${q.total}${q.optional?' · skippable':''}</div>
     <h2>${esc(q.q)}</h2>
     ${input}
@@ -663,7 +666,7 @@ async function obFinishing(){
   const out = await onboard.finish();
   const links = out.links || {};
   $('#onbody').innerHTML = `
-    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <div class="brand"><img src="/assets/finds-emblem-transparent.png" alt="">RHOBEAR <span>Finds</span></div>
     <h2>You're live.</h2>
     <p class="sub">The worker is harvesting and grading right now — the board fills in over the next few minutes. Your portfolio is ready and it reorders itself per employer.</p>
     <div class="done-links">
