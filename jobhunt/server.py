@@ -300,21 +300,45 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:                  # noqa: BLE001
             return self._send(500, {"error": str(exc)})
 
+    # A few extensions PyInstaller ships that a bare-minimum mime database
+    # (some Linux containers ship one without image types registered) may not
+    # know — guess_type() would otherwise fall back to a generic octet-stream
+    # and a strict client could refuse to treat the favicon as an icon.
+    _MIME_OVERRIDE = {".ico": "image/x-icon"}
+
+    def _send_file(self, file: pathlib.Path, *, mime=None, extra_headers=None):
+        """Shared file-response body for both /assets/ and /api/artifacts/."""
+        mime = (mime or self._MIME_OVERRIDE.get(file.suffix.lower())
+                or mimetypes.guess_type(str(file))[0] or "application/octet-stream")
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        for k, v in (extra_headers or {}).items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(file.stat().st_size))
+        self.end_headers()
+        self.wfile.write(file.read_bytes())
+
     def _asset(self, path):
         """Serve the small, fixed set of static files under jobhunt/ui/assets/
         (the wordmark, the emblem, the favicon). Bundled read-only assets, not
-        user data — resolve-and-contain guards path traversal regardless."""
+        user data — resolve-and-contain guards path traversal regardless.
+
+        Cache-Control is `no-cache` (always revalidate), not a long max-age:
+        a future release can ship an updated icon/emblem under the same
+        filename and have it actually show up on next load, at the cost of
+        one cheap 304 round-trip when the file hasn't changed."""
         name = unquote(path[len("/assets/"):])
         file = (ASSETS / name).resolve()
         if ASSETS not in file.parents or not file.is_file():
             return self._send(404, {"error": "not found"})
-        mime = mimetypes.guess_type(str(file))[0] or "application/octet-stream"
-        self.send_response(200)
-        self.send_header("Content-Type", mime)
-        self.send_header("Cache-Control", "public, max-age=86400")
-        self.send_header("Content-Length", str(file.stat().st_size))
-        self.end_headers()
-        self.wfile.write(file.read_bytes())
+        stat = file.stat()
+        etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return
+        self._send_file(file, extra_headers={"Cache-Control": "no-cache", "ETag": etag})
 
     def _artifact(self, path, q):
         token = q.get("token", [""])[0]
@@ -329,15 +353,9 @@ class Handler(BaseHTTPRequestHandler):
         file = pathlib.Path(row["path"])
         if not file.is_file():
             return self._send(404, {"error": "not found"})
-        mime = row["mime_type"] or mimetypes.guess_type(str(file))[0] \
-            or "application/octet-stream"
-        self.send_response(200)
-        self.send_header("Content-Type", mime)
-        self.send_header("Content-Disposition",
-                         f'attachment; filename="{file.name}"')
-        self.send_header("Content-Length", str(file.stat().st_size))
-        self.end_headers()
-        self.wfile.write(file.read_bytes())
+        self._send_file(file, mime=row["mime_type"],
+                        extra_headers={"Content-Disposition":
+                                       f'attachment; filename="{file.name}"'})
 
     def do_POST(self):                            # noqa: N802
         path = urlparse(self.path).path

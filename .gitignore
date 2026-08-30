@@ -22,8 +22,9 @@ data/sessions/
 config/candidate.yaml
 config/evidence_claims.yaml
 
-# Build outputs — the EXE is built from build/finds.spec, never committed
+# Build outputs — the EXE is built from build/finds.spec, never committed.
+# (Deliberately NOT a blanket build/*/ — that would silently swallow any
+# future subdirectory meant to be tracked, e.g. custom PyInstaller hooks.)
 dist/
 build/_work/
-build/*/
 *.exe
