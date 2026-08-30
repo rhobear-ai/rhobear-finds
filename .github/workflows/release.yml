@@ -65,28 +65,46 @@ jobs:
           $dest = "$env:USERPROFILE\bin"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           Invoke-WebRequest -Uri "https://github.com/Levminer/artifact-signing-cli/releases/download/0.11.0/artifact-signing-cli.exe" -OutFile "$dest\artifact-signing-cli.exe"
+          # artifact-signing-cli shells out to `az login` internally without
+          # --allow-no-subscriptions, so it hard-fails on a signing-only SP
+          # that (correctly) has no subscription-level role — only a scoped
+          # Trusted Signing role on the one resource. This thin wrapper adds
+          # the missing flag on `login` only and passes every other az
+          # subcommand straight through unchanged.
+          @'
+          @echo off
+          if "%1"=="login" (
+            "C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" %* --allow-no-subscriptions
+          ) else (
+            "C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" %*
+          )
+          '@ | Set-Content -Path "$dest\az-wrapper.cmd" -Encoding ASCII
           Add-Content -Path $env:GITHUB_PATH -Value $dest
 
-      - name: Sign the EXE and MSI
+      - name: Sign the EXE and MSI (best-effort — a release still ships unsigned if this fails)
+        id: sign
         shell: pwsh
+        continue-on-error: true
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: |
-          artifact-signing-cli.exe -e https://eus.codesigning.azure.net/ -a rhobear-signing -c rhobear-public "dist/RHOBEAR-Finds.exe"
-          artifact-signing-cli.exe -e https://eus.codesigning.azure.net/ -a rhobear-signing -c rhobear-public "dist/RHOBEAR-Finds.msi"
+          $cli = "$env:USERPROFILE\bin\az-wrapper.cmd"
+          artifact-signing-cli.exe -e https://eus.codesigning.azure.net/ -a rhobear-signing -c rhobear-public --azure-cli-path "$cli" "dist/RHOBEAR-Finds.exe"
+          artifact-signing-cli.exe -e https://eus.codesigning.azure.net/ -a rhobear-signing -c rhobear-public --azure-cli-path "$cli" "dist/RHOBEAR-Finds.msi"
 
-      - name: Verify signatures
+      - name: Verify signatures (records outcome — never aborts the release)
+        id: verify
         shell: pwsh
         run: |
           $exeSig = Get-AuthenticodeSignature "dist/RHOBEAR-Finds.exe"
           $msiSig = Get-AuthenticodeSignature "dist/RHOBEAR-Finds.msi"
           "EXE: $($exeSig.Status)"
           "MSI: $($msiSig.Status)"
-          if ($exeSig.Status -ne "Valid" -or $msiSig.Status -ne "Valid") {
-            throw "signature verification failed"
-          }
+          $ok = ("${{ steps.sign.outcome }}" -eq "success") -and
+                $exeSig.Status -eq "Valid" -and $msiSig.Status -eq "Valid"
+          "signed=$($ok.ToString().ToLower())" >> $env:GITHUB_OUTPUT
 
       - name: Publish release
         env:
@@ -94,8 +112,13 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ steps.ver.outputs.tag }}"
+          if ("${{ steps.verify.outputs.signed }}" -eq "true") {
+            $notes = "Signed Windows installer (MSI, preferred — clean Add/Remove Programs entry) and standalone EXE. Open source: bring your own LLM key, or buy credits in-app."
+          } else {
+            $notes = "Windows installer (MSI, preferred) and standalone EXE. NOT YET SIGNED — Windows SmartScreen may warn on first run; signing is wired but pending an Azure role grant. Open source: bring your own LLM key, or buy credits in-app."
+          }
           gh release create $tag "dist/RHOBEAR-Finds.msi" "dist/RHOBEAR-Finds.exe" `
             --repo "${{ github.repository }}" `
             --title "RHOBEAR Finds $tag" `
-            --notes "Signed Windows installer (MSI, preferred — clean Add/Remove Programs entry) and standalone EXE. Open source: bring your own LLM key, or buy credits in-app." `
+            --notes "$notes" `
             --latest
