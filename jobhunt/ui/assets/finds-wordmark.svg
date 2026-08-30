@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="72" viewBox="0 0 360 72" role="img" aria-label="RHOBEAR Finds">
+  <style>
+    .r { font-family: Rokkitt, "Roboto Slab", Georgia, serif; font-weight: 800; }
+    .ink { fill: #16204a; }
+    .amber { fill: #e8892b; }
+    @media (prefers-color-scheme: dark) { .ink { fill: #eef0ff; } }
+  </style>
+  <rect width="360" height="72" fill="none"/>
+  <text x="8" y="38" class="r ink" font-size="34" letter-spacing="0.5">RHOBEAR <tspan class="amber" font-weight="600">Finds</tspan></text>
+  <text x="10" y="58" font-family="'Droid Sans Mono', ui-monospace, monospace" font-size="11" letter-spacing="2" fill="#8a90ad">rhobear.ai / finds</text>
+</svg>
