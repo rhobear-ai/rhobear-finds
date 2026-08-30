@@ -55,6 +55,17 @@ def _key(provider):
 
 
 def _post(provider, model, messages, effort, max_tokens, temperature):
+    if provider == "hosted":
+        # Our relay injects OUR key server-side; the user authenticates with
+        # their RHOBEAR Finds account token. Metering happens on the response.
+        from . import credits
+        url = credits.hosted_relay()
+        token = os.environ.get("FINDS_ACCOUNT_TOKEN", "")
+        headers = {"Authorization": f"Bearer {token}",
+                   "Content-Type": "application/json"}
+        payload = {"model": model, "messages": messages, "max_tokens": max_tokens,
+                   "temperature": temperature}
+        return requests.post(url, headers=headers, json=payload, timeout=180)
     if provider == "zai":
         url, extra = f"{ZAI_BASE}/chat/completions", {"reasoning_effort": effort}
         headers = {"Authorization": f"Bearer {_key('zai')}",
@@ -70,8 +81,16 @@ def _post(provider, model, messages, effort, max_tokens, temperature):
 
 
 def chat(messages, *, effort="low", max_tokens=4000, temperature=0.2,
-         cascade=None, on_rung=None):
-    """Try each rung in order. Returns text. Raises only if every rung fails."""
+         cascade=None, on_rung=None, purpose="general"):
+    """Try each rung in order. Returns text. Raises only if every rung fails.
+
+    Hosted mode (no BYO key, relay configured): one rung through our relay,
+    metered against the user's credit balance. BYO key: unmetered cascade.
+    """
+    from . import credits
+    if credits.metering_active():
+        credits.require(purpose)
+        cascade = [("hosted", "hosted", None)]
     rungs = cascade or CASCADE
     errors = []
     for label, provider, model in rungs:
@@ -92,6 +111,10 @@ def chat(messages, *, effort="low", max_tokens=4000, temperature=0.2,
                     break
                 choice = body["choices"][0]
                 content = (choice["message"].get("content") or "").strip()
+                if provider == "hosted":
+                    usage = body.get("usage") or {}
+                    credits.record_usage(model, usage.get("prompt_tokens", 0),
+                                         usage.get("completion_tokens", 0), purpose)
                 if not content:
                     # budget went entirely to reasoning - raise ceiling and retry once
                     budget = int(budget * 2)

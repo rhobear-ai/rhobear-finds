@@ -1,0 +1,39 @@
+# Credit packs and hosted-model pricing. Swap this file to reprice — no code.
+# A pack = what the user buys. Credits meter HOSTED model usage only; users
+# who bring their own key are never metered and never gated.
+
+brand: RHOBEAR
+
+packs:
+  starter:
+    credits: 50000
+    usd: 5
+    label: Starter
+    payment_url: ""      # paste your Stripe/payment link; shows a "coming soon" note if empty
+  job_hunt:
+    credits: 150000
+    usd: 10
+    label: Job Hunt
+    payment_url: ""
+  serious:
+    credits: 500000
+    usd: 25
+    label: Serious
+    payment_url: ""
+
+# Hosted relay (our key, our metering). Empty relay_url = hosted mode off and
+# the app requires a BYO key at onboarding instead.
+hosted_llm:
+  relay_url: ""                    # e.g. https://relay.rhobear.ai/v1/chat/completions
+  account_signup_url: ""           # where credits are bought / accounts live
+  credits_per_1k_input: 2
+  credits_per_1k_output: 6
+  free_grant_credits: 20000        # what a fresh account gets, no purchase
+
+# Where the funnel points. Shown on the landing page, footer, and onboarding
+# completion. Keep honest: these are our real surfaces.
+links:
+  site: https://rhobear.ai
+  github: https://github.com/deariencampbell1-sys
+  product: https://rhobear.ai/finds
+  tagline: RHOBEAR Finds — the career operating system that never lies.

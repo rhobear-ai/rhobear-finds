@@ -32,8 +32,8 @@ from types import SimpleNamespace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import agent, career, db, notify, tailor
-from . import apply_engine, sessions
+from . import agent, career, credits, db, notify, onboard, tailor
+from . import apply_engine, portfolio_page, proxy_provider, sessions
 
 BRAND = "RHOBEAR Finds"
 HOST = os.environ.get("FINDS_HOST", "127.0.0.1")
@@ -243,6 +243,29 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/":
                 return self._send(200, UI.read_bytes(), "text/html; charset=utf-8")
+            if path == "/portfolio":
+                page, _ = portfolio_page.render(parse_qs(u.query).get("for", [None])[0])
+                return self._send(200, page.encode(), "text/html; charset=utf-8")
+            if path == "/api/credits":
+                packs = credits.packs()
+                return self._send(200, {
+                    "metering": credits.metering_active(), "byo": credits.byo_key_present(),
+                    "hosted": credits.hosted_enabled(), "balance": credits.balance(),
+                    "spent": credits.spent_summary(), "packs": packs,
+                    "links": credits.links()})
+            if path == "/api/credits/redeem":
+                code = (self._body().get("code") or "").strip()
+                bal = credits.redeem(code)
+                if bal is None:
+                    return self._send(400, {"error": "code not found or already used"})
+                return self._send(200, {"balance": bal})
+            if path == "/api/onboard/state":
+                st = onboard.question() if onboard.started() else {"not_started": True}
+                return self._send(200, {**st, "done": onboard.done(),
+                                        "byo": credits.byo_key_present(),
+                                        "hosted": credits.hosted_enabled()})
+            if path == "/api/links":
+                return self._send(200, credits.links())
             if path == "/healthz":
                 return self._send(200, {"ok": True, "service": BRAND})
             if path == "/api/status":
@@ -298,6 +321,30 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):                            # noqa: N802
         path = urlparse(self.path).path
         try:
+            if path == "/api/onboard/begin":
+                body = self._body()
+                return self._send(200, onboard.begin(body.get("mode", "guided"),
+                                                     body.get("resume_text")))
+            if path == "/api/onboard/answer":
+                return self._send(200, onboard.answer(self._body().get("value")))
+            if path == "/api/onboard/skip":
+                return self._send(200, onboard.skip())
+            if path == "/api/onboard/resume_extract":
+                text = str(self._body().get("text", ""))
+                if len(text.strip()) < 80:
+                    return self._send(400, {"error": "paste the resume text first"})
+                try:
+                    return self._send(200, {"extract": onboard.extract_resume(text)})
+                except Exception as exc:          # noqa: BLE001
+                    return self._send(502, {"error": f"extraction failed: {exc}"})
+            if path == "/api/onboard/finish":
+                return self._send(200, onboard.finish())
+            if path == "/api/credits/redeem":
+                code = (self._body().get("code") or "").strip()
+                bal = credits.redeem(code)
+                if bal is None:
+                    return self._send(400, {"error": "code not found or already used"})
+                return self._send(200, {"balance": bal})
             if path == "/api/chat":
                 body = self._body()
                 message = str(body.get("message", "")).strip()

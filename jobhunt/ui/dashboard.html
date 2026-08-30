@@ -179,6 +179,46 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);
 .applybar .dot.stop{background:#e5484d}
 @keyframes pulse{50%{box-shadow:0 0 0 9px rgba(229,72,77,.05)}}
 body:has(.applybar.on) .fab{bottom:96px}
+/* --- onboarding --- */
+.onboard{position:fixed;inset:0;z-index:90;background:var(--bg);overflow:auto;display:none}
+.onboard.on{display:block}
+.onboard .wrap2{max-width:640px;margin:0 auto;padding:clamp(24px,6vh,72px) 20px}
+.onboard .brand{font-weight:800;font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+.onboard .brand span{color:var(--amber)}
+.onboard h2{font-size:clamp(20px,4vw,28px);margin:18px 0 10px;letter-spacing:-.02em}
+.onboard p.sub{color:var(--soft);margin:0 0 22px}
+.onboard .doors{display:grid;gap:12px}
+.onboard .door{border:1px solid var(--line);background:var(--panel);border-radius:14px;
+  padding:18px;cursor:pointer;text-align:left;font:inherit}
+.onboard .door b{display:block;font-size:16px;margin-bottom:4px}
+.onboard .door span{color:var(--soft);font-size:13.5px}
+.onboard .door:hover{border-color:var(--amber)}
+.onboard textarea,.onboard input{width:100%;border:1px solid var(--line);border-radius:10px;
+  padding:12px;font:inherit;background:var(--panel);color:var(--ink);margin:10px 0}
+.onboard textarea{min-height:130px;resize:vertical}
+.onboard .choices{display:grid;gap:8px;margin:12px 0}
+.onboard .choices button{border:1px solid var(--line);background:var(--panel);border-radius:10px;
+  padding:12px;font:inherit;cursor:pointer;text-align:left}
+.onboard .choices button:hover{border-color:var(--amber)}
+.onboard .prog{font:11px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--soft);margin-bottom:8px}
+.onboard .row2{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.onboard .done-links a{display:block;margin:8px 0;color:var(--amber);text-decoration:none;font-weight:600}
+/* --- credits --- */
+.credpill{border:1px solid var(--line);background:var(--panel);border-radius:999px;
+  padding:7px 12px;font:600 11px var(--mono);letter-spacing:.08em;cursor:pointer;color:var(--soft)}
+.credpanel{position:absolute;right:0;top:calc(100% + 8px);width:min(400px,92vw);z-index:60;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:none;
+  box-shadow:0 18px 50px rgba(10,14,40,.22);text-align:left}
+.credpanel.on{display:block}
+.credpanel .big{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.credpanel .pk{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;
+  display:flex;justify-content:space-between;align-items:center;gap:8px}
+.credpanel .pk a{color:var(--amber);text-decoration:none;font-weight:700;font-size:13px}
+.credpanel input{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;
+  font:inherit;background:var(--panel);margin:8px 0}
+footer.site{max-width:1300px;margin:30px auto 20px;padding:0 clamp(16px,4vw,72px);
+  color:var(--soft);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+footer.site a{color:var(--amber);text-decoration:none}
 .applybar .say{font-size:14.5px;font-weight:600}
 .applybar .say small{display:block;font-weight:400;color:var(--soft);margin-top:2px}
 .applybar .grow{flex:1}
@@ -202,6 +242,10 @@ body:has(.applybar.on) .fab{bottom:96px}
       <button class="iconbtn" id="bell" title="Notifications">🔔<span class="bellbadge" id="bellcount"></span></button>
       <div class="bellfeed" id="bellfeed"></div>
     </div>
+    <div class="bellwrap" id="credwrap" style="display:none">
+      <button class="credpill" id="credpill">⚡ <span id="credbal">—</span></button>
+      <div class="credpanel" id="credpanel"></div>
+    </div>
   </div>
   <nav class="tracks" id="tracks"></nav>
 </header>
@@ -212,6 +256,10 @@ body:has(.applybar.on) .fab{bottom:96px}
   <div class="bar" id="bar"></div>
   <section class="jobs" id="jobs"></section>
 </main>
+
+<div class="onboard" id="onboard"><div class="wrap2" id="onbody"></div></div>
+
+<footer class="site" id="sitefooter"></footer>
 
 <div class="applybar" id="applybar">
   <div class="row">
@@ -517,7 +565,144 @@ $('#acancel').onclick = async () => { await fetch('/api/apply/cancel',{method:'P
 $('#aresume').onclick = async () => { await fetch('/api/apply/resume',{method:'POST'}); applyPoll(); };
 $('#atakeover').onclick = async () => { await fetch('/api/apply/takeover',{method:'POST'}); applyPoll(); };
 
-paintChrome(); load(); applyPoll(); bellLoad(); cronLoad();
+/* ---- onboarding + credits + funnel ---- */
+const OB = $('#onboard');
+const onboard = {
+  begin: (mode, resume_text) => fetch('/api/onboard/begin',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({mode, resume_text})}).then(r=>r.json()),
+  answer: value => fetch('/api/onboard/answer',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({value})}).then(r=>r.json()),
+  skip: () => fetch('/api/onboard/skip',{method:'POST'}).then(r=>r.json()),
+  extract: text => fetch('/api/onboard/resume_extract',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({text})}).then(r=>r.json()),
+  finish: () => fetch('/api/onboard/finish',{method:'POST'}).then(r=>r.json()),
+};
+function obShow(){ OB.classList.add('on'); }
+function obHide(){ OB.classList.remove('on'); }
+async function obCheck(){
+  const s = await fetch('/api/onboard/state').then(r=>r.json()).catch(()=>null);
+  if(s && s.not_started && !s.done) obDoor();
+  return s;
+}
+function obDoor(){
+  obShow();
+  $('#onbody').innerHTML = `
+    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <h2>Two doors. Same place: a working board.</h2>
+    <p class="sub">Everything after this is built from what you tell me. Nothing is invented, nothing is inflated.</p>
+    <div class="doors">
+      <button class="door" id="d-guided"><b>Start my service</b><span>The agent asks. You answer. ~3 minutes, one question at a time.</span></button>
+      <button class="door" id="d-resume"><b>I have a resume</b><span>Paste it. I read it, draft the profile, and only ask for what's missing.</span></button>
+    </div>`;
+  $('#d-guided').onclick = () => onboard.begin('guided').then(obRender);
+  $('#d-resume').onclick = obResumeDoor;}
+function obResumeDoor(){
+  $('#onbody').innerHTML = `
+    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <h2>Paste the old resume</h2>
+    <p class="sub">Plain text is fine. I read it, draft everything, and ask only for what's missing. What isn't stated stays out — I don't invent.</p>
+    <textarea id="ob-resume" placeholder="Paste the whole resume here…"></textarea>
+    <div class="row2">
+      <button class="btn primary" id="ob-extract">Read it</button>
+      <button class="btn ghost" id="ob-back">Back</button>
+    </div><div id="ob-note" class="prog"></div>`;
+  $('#ob-back').onclick = obDoor;
+  $('#ob-extract').onclick = async () => {
+    const text = $('#ob-resume').value;
+    if(text.trim().length < 80){ $('#ob-note').textContent = 'paste the resume text first'; return; }
+    $('#ob-note').textContent = 'reading…';
+    await onboard.begin('resume', text);
+    const r = await onboard.extract(text).catch(e => ({error: String(e)}));
+    if(r.error){ $('#ob-note').textContent = r.error; return; }
+    obRender(await fetch('/api/onboard/state').then(r=>r.json()));
+  };
+}
+function obRender(q){
+  if(q.done){ obHide(); load(); return; }
+  if(q.finished_questions){ obFinishing(); return; }
+  let input = '';
+  if(q.type === 'textarea')
+    input = `<textarea id="ob-in" placeholder="one per line"></textarea>`;
+  else if(q.type === 'choice')
+    input = `<div class="choices">${q.choices.map(c=>`<button data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+  else
+    input = `<input id="ob-in" type="${q.type==='number'?'number':'text'}" ${q.default!=null?`placeholder="default: ${esc(String(q.default))}"`:''}>`;
+  $('#onbody').innerHTML = `
+    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <div class="prog">step ${q.step+1} of ${q.total}${q.optional?' · skippable':''}</div>
+    <h2>${esc(q.q)}</h2>
+    ${input}
+    <div class="row2">
+      <button class="btn primary" id="ob-ok">Next</button>
+      ${q.optional?`<button class="btn ghost" id="ob-skip">${esc(q.skip_label||'Skip')}</button>`:''}
+    </div>`;
+  const submit = () => {
+    let v;
+    const el = $('#ob-in');
+    if(q.type === 'choice'){ const b = $('#onbody').querySelector('.choices button[aria-pressed=true]'); v = b ? b.dataset.v : null; if(!v) return; }
+    else if(q.type === 'list'){ v = (el.value||'').split(',').filter(x=>x.trim()); }
+    else { v = el.value; if(!v && q.default!=null) v = q.default; if(!v && !q.optional) return; }
+    fetch('/api/onboard/answer',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({value: v})}).then(r=>r.json()).then(obRender);  };
+  $('#ob-ok').onclick = submit;
+  const ei = $('#ob-in'); if(ei) ei.onkeydown = e => { if(e.key==='Enter' && q.type!=='textarea') submit(); };
+  const sk = $('#ob-skip'); if(sk) sk.onclick = () => onboard.skip().then(obRender);
+  $('#onbody').querySelectorAll('.choices button').forEach(b => b.onclick = () => {
+    $('#onbody').querySelectorAll('.choices button').forEach(x=>x.removeAttribute('aria-pressed'));
+    b.setAttribute('aria-pressed','true'); });
+}
+async function obFinishing(){
+  $('#onbody').innerHTML = `<div class="prog">writing config · generating portfolio · building the board</div><h2>One second — building your board.</h2>`;
+  const out = await onboard.finish();
+  const links = out.links || {};
+  $('#onbody').innerHTML = `
+    <div class="brand">RHOBEAR <span>Finds</span></div>
+    <h2>You're live.</h2>
+    <p class="sub">The worker is harvesting and grading right now — the board fills in over the next few minutes. Your portfolio is ready and it reorders itself per employer.</p>
+    <div class="done-links">
+      <a href="/portfolio" target="_blank">Open your portfolio ↗</a>
+      ${links.site?`<a href="${esc(links.site)}" target="_blank" rel="noopener">rhobear.ai ↗</a>`:''}
+      ${links.github?`<a href="${esc(links.github)}" target="_blank" rel="noopener">GitHub — star it, break it, fork it ↗</a>`:''}
+    </div>
+    <div class="row2"><button class="btn primary" id="ob-go">Go to the board</button></div>`;
+  $('#ob-go').onclick = () => { obHide(); load(); cronLoad(); };
+}
+async function credLoad(){
+  const c = await fetch('/api/credits').then(r=>r.json()).catch(()=>null);
+  if(!c){ $('#credwrap').style.display='none'; return; }
+  $('#credwrap').style.display = c.metering ? '' : 'none';
+  if(!c.metering) return;
+  $('#credbal').textContent = c.balance + ' CR';
+  const packs = Object.entries(c.packs||{}).map(([k,p]) =>
+    `<div class="pk"><span><b>${esc(p.label)}</b><br><small>${p.credits.toLocaleString()} credits</small></span>
+     ${p.payment_url?`<a href="${esc(p.payment_url)}" target="_blank" rel="noopener">$${p.usd}</a>`:`<small>$${p.usd} — link soon</small>`}</div>`).join('');
+  $('#credpanel').innerHTML = `
+    <div class="big">${(c.balance||0).toLocaleString()} <small style="font-size:12px;color:var(--soft)">credits left</small></div>
+    <p style="font:12.5px var(--soft);color:var(--soft);margin:6px 0">This search has cost you <b>${(c.spent.spent||0).toLocaleString()}</b> credits so far (${(c.spent.calls||0)} model calls). It stops costing the day you stop needing it.</p>
+    ${packs}
+    <input id="redeem-code" placeholder="Redeem a code (FINDS-XXXX)">
+    <button class="btn ghost" id="redeem-go" style="width:100%">Redeem</button>`;
+  $('#redeem-go').onclick = async () => {
+    const r = await fetch('/api/credits/redeem',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code: $('#redeem-code').value})}).then(x=>x.json());
+    credLoad(); };
+}
+$('#credpill').onclick = e => { e.stopPropagation(); $('#credpanel').classList.toggle('on'); credLoad(); };
+document.addEventListener('click', e => { if(!e.target.closest('#credwrap')) $('#credpanel').classList.remove('on'); });
+async function footerLoad(){
+  const l = await fetch('/api/links').then(r=>r.json()).catch(()=>null);
+  $('#sitefooter').innerHTML = l ?
+    `<span>${esc(l.tagline||'')}</span><span style="flex:1"></span>
+     <a href="${esc(l.site)}" target="_blank" rel="noopener">rhobear.ai</a>
+     <a href="${esc(l.github)}" target="_blank" rel="noopener">GitHub</a>
+     <span>MIT — bring your own key, or buy credits. No telemetry.</span>` : '';
+}
+
+paintChrome(); load(); applyPoll(); bellLoad(); cronLoad(); credLoad(); footerLoad();
+obCheck();
 setInterval(load, 120000); setInterval(applyPoll, 2500);
 setInterval(bellLoad, 45000); setInterval(cronLoad, 60000);
 </script>
