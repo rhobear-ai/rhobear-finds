@@ -1,0 +1,101 @@
+name: release
+
+# Builds the Windows desktop app, signs it with the RHOBEAR Azure Trusted
+# Signing certificate, and publishes both the MSI (preferred — Add/Remove
+# Programs, clean upgrades) and the plain onefile EXE as GitHub Release
+# assets. Triggered by pushing a `vX.Y.Z` tag, or manually.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolve version (strip leading 'v' — MSI needs a bare x.y.z)
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          $version = $tag -replace '^v', ''
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install RHOBEAR Finds + PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+          python -m pip install -e .
+
+      - name: Build the onefile EXE
+        run: pyinstaller build/finds.spec --noconfirm --clean --distpath dist --workpath build/_work
+
+      - name: Install WiX (pinned to the last pre-OSMF-EULA free release)
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Build the MSI
+        shell: pwsh
+        run: |
+          wix extension add WixToolset.UI.wixext/5.0.2
+          wix build packaging/finds.wxs -arch x64 `
+            -d Version="${{ steps.ver.outputs.version }}" `
+            -d SourceExe="dist/RHOBEAR-Finds.exe" `
+            -d IconPath="jobhunt/ui/assets/finds.ico" `
+            -ext WixToolset.UI.wixext `
+            -o "dist/RHOBEAR-Finds.msi"
+
+      - name: Install Azure Trusted Signing CLI
+        shell: pwsh
+        run: |
+          $dest = "$env:USERPROFILE\bin"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/Levminer/artifact-signing-cli/releases/download/0.11.0/artifact-signing-cli.exe" -OutFile "$dest\artifact-signing-cli.exe"
+          Add-Content -Path $env:GITHUB_PATH -Value $dest
+
+      - name: Sign the EXE and MSI
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          artifact-signing-cli.exe -e https://eus.codesigning.azure.net/ -a rhobear-signing -c rhobear-public "dist/RHOBEAR-Finds.exe"
+          artifact-signing-cli.exe -e https://eus.codesigning.azure.net/ -a rhobear-signing -c rhobear-public "dist/RHOBEAR-Finds.msi"
+
+      - name: Verify signatures
+        shell: pwsh
+        run: |
+          $exeSig = Get-AuthenticodeSignature "dist/RHOBEAR-Finds.exe"
+          $msiSig = Get-AuthenticodeSignature "dist/RHOBEAR-Finds.msi"
+          "EXE: $($exeSig.Status)"
+          "MSI: $($msiSig.Status)"
+          if ($exeSig.Status -ne "Valid" -or $msiSig.Status -ne "Valid") {
+            throw "signature verification failed"
+          }
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          gh release create $tag "dist/RHOBEAR-Finds.msi" "dist/RHOBEAR-Finds.exe" `
+            --repo "${{ github.repository }}" `
+            --title "RHOBEAR Finds $tag" `
+            --notes "Signed Windows installer (MSI, preferred — clean Add/Remove Programs entry) and standalone EXE. Open source: bring your own LLM key, or buy credits in-app." `
+            --latest

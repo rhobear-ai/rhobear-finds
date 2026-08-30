@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  RHOBEAR Finds — Windows installer (MSI).
+  Wraps the lean PyInstaller onefile EXE (built by build/finds.spec) with a
+  standard Windows install: Program Files, Start Menu shortcut, uninstall
+  entry via Add/Remove Programs. No custom actions, no registry writes beyond
+  what MSI needs for the shortcut/uninstall entry — the app itself keeps all
+  its state under %LOCALAPPDATA%\RHOBEAR Finds (see jobhunt/paths.py).
+
+  Build (note -arch x64 — without it, ProgramFiles64Folder resolves wrong and
+  the installer silently lands in Program Files (x86) with a scrambled root):
+    wix build packaging/finds.wxs -arch x64 -d Version=1.0.0
+              -d SourceExe=dist/RHOBEAR-Finds.exe
+              -d IconPath=jobhunt/ui/assets/finds.ico -ext WixToolset.UI.wixext
+              -o dist/RHOBEAR-Finds.msi
+
+  UpgradeCode is FIXED — never change it across versions, or Windows will
+  treat every release as an unrelated product instead of an upgrade.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="RHOBEAR Finds"
+           Manufacturer="RHOBEAR"
+           Version="$(var.Version)"
+           UpgradeCode="84082A0B-766E-4B63-B396-A3734F59B2B1"
+           Language="1033"
+           InstallerVersion="500"
+           Compressed="yes"
+           Scope="perMachine">
+
+    <SummaryInformation Description="RHOBEAR Finds — the career operating system that never lies." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of RHOBEAR Finds is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="FindsIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="FindsIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/rhobear-ai/rhobear-finds" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="RHOBEAR Finds">
+        <Component Id="MainExecutable" Guid="6C1F0F3E-6C2E-4C6F-9C39-3B6E0B5E9B1A">
+          <File Id="FindsExe" Name="RHOBEAR-Finds.exe" Source="$(var.SourceExe)" KeyPath="yes">
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="RHOBEAR Finds"
+                      WorkingDirectory="INSTALLFOLDER" Icon="FindsIcon" Advertise="yes" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="RHOBEAR Finds" Level="1">
+      <ComponentRef Id="MainExecutable" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_Minimal" />
+  </Package>
+</Wix>

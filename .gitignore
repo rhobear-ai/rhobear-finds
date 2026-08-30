@@ -28,3 +28,4 @@ config/evidence_claims.yaml
 dist/
 build/_work/
 *.exe
+.wix/
