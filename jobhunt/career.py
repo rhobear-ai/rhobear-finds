@@ -4,9 +4,8 @@ import hashlib
 import json
 import os
 import time
-import base64
 import hmac
-from . import db, candidate, evidence, score, resume
+from . import db, score, resume
 def status():
  c=db.connect(); out={"state":db.get_state(c,'career_status','active'),"jobs":c.execute('select count(*) from jobs').fetchone()[0],"scored":c.execute('select count(*) from scores where stale=0').fetchone()[0],"pending_alerts":c.execute('select count(*) from alerts where acknowledged_at is null').fetchone()[0],"applications":c.execute('select count(*) from applications').fetchone()[0]}; c.close(); return out
 def top_jobs(limit=10, queue='all'):

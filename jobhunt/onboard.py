@@ -17,15 +17,13 @@ skips it, nothing downstream breaks.
 from __future__ import annotations
 
 import json
-import pathlib
 import threading
 
 import yaml
 
-from . import candidate, credits, db, llm
-from . import portfolio_page
+from . import candidate, credits, db, llm, portfolio_page
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 CONFIG = ROOT / "config" / "credits.yaml"
 
 _STATE_KEY = "onboarding"
@@ -304,7 +302,6 @@ def finish() -> dict:
     st = _state()
     draft = st.get("draft", {})
     _write_profile(draft)
-    from . import portfolio_page
     portfolio_page.generate()
 
     hosted = credits.hosted_enabled()

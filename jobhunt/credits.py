@@ -13,14 +13,14 @@ are issued locally with `python -m jobhunt.credits issue --credits 50000`
 """
 from __future__ import annotations
 
-import pathlib
+import os
 import secrets
 
 import yaml
 
 from . import db
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 CONFIG = ROOT / "config" / "credits.yaml"
 
 _SCHEMA = """
@@ -67,6 +67,36 @@ def links() -> dict:
     return config().get("links", {})
 
 
+def pack_estimates() -> dict:
+    """Honest 'what does this pack buy me' math, per pack.
+
+    Applications funded is MECHANICAL: pack credits / conservative cost per
+    fully-worked application. Interviews is a labelled ESTIMATE, computed from a
+    realistic focused-search size and a conservative tailored-application
+    callback rate — both visible in config/credits.yaml so nobody has to trust
+    a magic number. This never promises an outcome; you approve every send.
+    """
+    est = config().get("estimate", {}) or {}
+    per_app = int(est.get("credits_per_application", 120)) or 120
+    ta = est.get("typical_search_applications") or [40, 120]
+    lo_apps = int(ta[0]) if len(ta) > 0 else 40
+    hi_apps = int(ta[1]) if len(ta) > 1 else lo_apps
+    r_lo = float(est.get("interview_rate_low", 0.06))
+    r_hi = float(est.get("interview_rate_high", 0.12))
+    # A focused search is bounded by the human, not by credits — so interviews
+    # are estimated against a real search size, capped by what the pack funds.
+    out = {}
+    for key, p in packs().items():
+        funded = int(p.get("credits", 0)) // per_app
+        search = min(hi_apps, funded)
+        out[key] = {
+            "applications": funded,
+            "interviews_low": max(1, round(min(lo_apps, funded) * r_lo)),
+            "interviews_high": max(1, round(search * r_hi)),
+        }
+    return out
+
+
 def hosted_relay() -> str:
     return (config().get("hosted_llm", {}).get("relay_url") or "").strip()
 
@@ -76,11 +106,19 @@ def hosted_enabled() -> bool:
 
 
 def byo_key_present() -> bool:
-    import os
-    return any(os.environ.get(k) for k in
-               ("ZAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY",
-                "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                "XAI_API_KEY"))
+    if any(os.environ.get(k) for k in
+           ("ZAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY",
+            "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
+            "XAI_API_KEY")):
+        return True
+    # A key pasted into the Settings panel counts too — otherwise a BYO user
+    # who used the UI (not env) would still be metered/gated. INTENT.md: a user
+    # with their own key pays nothing and is never gated.
+    try:
+        from . import settings
+        return any(v for v in settings._load().get("keys", {}).values())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def metering_active() -> bool:

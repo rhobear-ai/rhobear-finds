@@ -1,9 +1,9 @@
 """Synchronize the evidence ledger and deterministic competency grades."""
 from __future__ import annotations
-import json, pathlib, subprocess, datetime
+import json, pathlib
 from . import db, candidate
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 OUT = ROOT / "out" / "generated"
 
 GRADE_RULES = {

@@ -13,7 +13,7 @@ import pathlib
 import time
 from urllib.parse import urlparse
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 SESSIONS = ROOT / "data" / "sessions"
 
 # Cookies that actually carry a logged-in session (heuristic, honest: it is a

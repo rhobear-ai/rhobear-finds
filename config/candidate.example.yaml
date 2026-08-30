@@ -1,0 +1,108 @@
+# candidate.example.yaml — copy this to candidate.yaml and make it yours.
+#
+# This is the ONE file that turns RHOBEAR Finds into YOUR job search. The code
+# never changes per person; this file does. Running onboarding (first launch)
+# writes this file for you — or fill it in by hand from this template.
+#
+# Your real candidate.yaml is git-ignored and never leaves your machine.
+# Honesty is mechanical here: the tailor can only use what you put in this file.
+# Nothing is invented. If it isn't written here, it never reaches a résumé.
+version: 1
+updated_at: 2026-01-01
+
+identity:
+  name: ""                       # the name applications carry
+  location: ""                   # "City, State" — anchors what counts as "local"
+  phone: ""
+  email: ""
+  linkedin: ""
+  github: ""
+  languages: [English]
+  education: ""                  # e.g. "B.S. Computer Science" or "Self-taught"
+
+positioning:
+  headline: ""                   # one line: who you are for an employer
+  thesis: >-
+    A one-paragraph honest summary of what you bring. Written by you, or drafted
+    from your résumé during onboarding. Never inflated.
+
+# The two tracks. They are graded on DIFFERENT scales on purpose.
+#   career  = the work you intend to stay in (the destination).
+#   bridge  = honest work that pays now and funds the run at the career.
+# The bridge is NOT a lesser search. Being hireable today is the point.
+constraints:
+  compensation_policy:
+    primary_target_usd: 120000              # career target total comp
+    primary_priority: highest_fit_and_interview_probability
+    fallback_floor_usd: 50000               # bridge floor
+    fallback_conditions: remote_or_immediate_start
+    fallback_purpose: fast_bridge_with_low_transition_cost
+  employment_types: [full_time, contract_to_hire]
+  remote_preferred: true
+  onsite_regions: []                        # cities/areas you'd go onsite for
+  max_travel_percent: 25
+  exclude:                                  # role types to never surface
+    - commission-only work
+  transition_priority: speed_to_start_and_ability_to_exit_cleanly
+
+work_tracks:
+  career:
+    definition: The work you intend to stay in.
+    why: "A career is something you don't leave. This is the destination."
+    target_usd: 120000
+    weight_fit: high
+  bridge:
+    definition: >-
+      Any honest employment that pays well with workable hours, in any industry.
+    why: "Employment that funds the run at the career. Not a lesser search."
+    floor_usd: 50000
+    weight_odds: high
+    rule: >-
+      Never exclude one of these for lack of industry experience. Grade it on
+      transferable_experience below.
+
+# Facts that qualify you for work OUTSIDE your target field. Real, verifiable.
+# They belong in the grade for any role your background actually transfers to.
+transferable_experience:
+  - id: example-transferable
+    claim: >-
+      A concrete thing you did that a hiring manager in another field would value.
+    applies_to: [operations manager, team lead]
+
+# Target titles per lane, weighted. The grader prefers these titles.
+lanes:
+  primary:
+    weight: 60
+    titles:
+      - Your Target Title
+      - Another Target Title
+  secondary:
+    weight: 40
+    titles:
+      - A Secondary Target Title
+
+# Your work history. verified_points are used verbatim — write them true.
+history:
+  - company: ""
+    title: ""
+    location: ""
+    start: 2020-01
+    end: present
+    verified_points:
+      - A concrete, checkable thing you did here.
+
+references: []                     # optional: [{name: "", role: ""}]
+
+# What may appear in a PUBLIC portfolio vs what stays private.
+public_policy:
+  mode: sanitized
+  allow:
+    - public repository links
+    - public product links
+    - architecture summaries
+    - reproducible aggregate metrics
+  deny:
+    - secrets or credential locations
+    - private repository URLs
+    - private endpoints or IP addresses
+    - customer-sensitive information

@@ -21,6 +21,17 @@ hosted_llm:
   credits_per_1k_input: 2
   credits_per_1k_output: 6
   free_grant_credits: 20000
+# What a pack buys, in honest terms. A fully-worked application spends several
+# metered model calls (research the company, tailor the resume to the posting,
+# compile the apply script, prep for the interview). We plan conservatively so
+# the number of applications we quote is one you will actually clear, not a
+# best case. Interviews are an ESTIMATE, never a promise — you approve every
+# send, and outcomes depend on you and the market, not on us.
+estimate:
+  credits_per_application: 120        # ~5 metered calls; deliberately generous
+  typical_search_applications: [40, 120]   # what a focused search actually sends
+  interview_rate_low: 0.06            # tailored + targeted beats spray-and-pray,
+  interview_rate_high: 0.12           # but this stays conservative on purpose
 links:
   site: https://rhobear.ai
   github: https://github.com/deariencampbell1-sys

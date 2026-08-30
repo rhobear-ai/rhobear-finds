@@ -17,3 +17,7 @@ out/*
 jobs.db
 .venv-automatiq/
 data/sessions/
+
+# Private per-user profile (PII) — templates ship as *.example.yaml
+config/candidate.yaml
+config/evidence_claims.yaml

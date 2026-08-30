@@ -12,11 +12,10 @@ the user can drop on any static host.
 from __future__ import annotations
 
 import html
-import pathlib
 
 from . import candidate, tailor
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 OUT = ROOT / "out" / "portfolio"
 
 _ESC = lambda s: html.escape(str(s or ""))  # noqa: E731
@@ -65,7 +64,6 @@ def render(audience: str | None = None) -> tuple[str, str]:
     profile = candidate.load() or {}
     claims = (candidate.claims() or {}).get("claims", [])
     ident = profile.get("identity", {})
-    pos = profile.get("positioning", {})
     links = (candidate.thresholds() or {}).get("links", {}) or _brand_links()
 
     audience = audience if audience in tailor.AUDIENCES else "solutions"

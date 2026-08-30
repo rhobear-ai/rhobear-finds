@@ -14,3 +14,7 @@ dependencies = ["requests>=2.31", "PyYAML>=6.0", "python-docx>=1.1", "reportlab>
 finds = "jobhunt.finds_cli:main"
 finds-dashboard = "jobhunt.finds_app:serve"
 finds-ui = "jobhunt.server:serve"
+finds-desktop = "jobhunt.desktop:main"
+
+[tool.setuptools.package-data]
+jobhunt = ["ui/*.html", "ui/assets/*"]

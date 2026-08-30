@@ -1,0 +1,28 @@
+# evidence_claims.example.yaml — copy to evidence_claims.yaml and make it yours.
+#
+# The evidence ledger: the concrete, verifiable things you have built, run, or
+# shipped. The grader and the résumé tailor may ONLY draw from here — this is
+# what makes "it never lies" a property of the system rather than a promise.
+#
+# Rules:
+#   - public_safe: false  -> may inform a grade but never appears in a public portfolio.
+#   - sources are evidence for YOU; local paths / private repos stay private.
+#   - Self-reported items added later via chat land verified:false until you confirm.
+# Your real evidence_claims.yaml is git-ignored and never leaves your machine.
+version: 1
+claims:
+  - id: example-claim
+    competency: your_competency          # e.g. agent_systems, revenue_ops, logistics
+    claim: >-
+      A specific, checkable thing you designed, built, operated, or delivered.
+      Write it the way you could defend it in an interview.
+    ownership: designed_directed_operated
+    production: true
+    confidence: high
+    public_safe: true
+    transferable: [skill one, skill two, skill three]
+    sources:
+      - type: public_repo
+        ref: https://github.com/you/your-project
+      - type: public_product
+        ref: https://your-product.example.com

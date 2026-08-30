@@ -238,6 +238,10 @@ footer.site a{color:var(--amber);text-decoration:none}
     <span class="pill" id="state">loading</span>
     <button class="iconbtn" id="theme" title="Light / dark">◐</button>
     <button class="iconbtn" id="refresh" title="Run a search cycle now">↻ Search</button>
+    <div class="bellwrap" id="setwrap">
+      <button class="iconbtn" id="setbtn" title="Model &amp; keys">⚙</button>
+      <div class="credpanel" id="setpanel" style="width:min(440px,94vw)"></div>
+    </div>
     <div class="bellwrap">
       <button class="iconbtn" id="bell" title="Notifications">🔔<span class="bellbadge" id="bellcount"></span></button>
       <div class="bellfeed" id="bellfeed"></div>
@@ -676,13 +680,19 @@ async function credLoad(){
   $('#credwrap').style.display = c.metering ? '' : 'none';
   if(!c.metering) return;
   $('#credbal').textContent = c.balance + ' CR';
-  const packs = Object.entries(c.packs||{}).map(([k,p]) =>
-    `<div class="pk"><span><b>${esc(p.label)}</b><br><small>${p.credits.toLocaleString()} credits</small></span>
-     ${p.payment_url?`<a href="${esc(p.payment_url)}" target="_blank" rel="noopener">$${p.usd}</a>`:`<small>$${p.usd} — link soon</small>`}</div>`).join('');
+  const est = c.estimates||{};
+  const packs = Object.entries(c.packs||{}).map(([k,p]) => {
+    const e = est[k]||{};
+    const buys = e.applications ? `≈ ${e.applications.toLocaleString()} tailored applications`
+      + (e.interviews_high ? ` · ~${e.interviews_low}–${e.interviews_high} first-round interviews` : '') : '';
+    return `<div class="pk"><span><b>${esc(p.label)}</b><br><small>${p.credits.toLocaleString()} credits</small>${buys?`<br><small style="color:var(--soft)">${buys}</small>`:''}</span>
+     ${p.payment_url?`<a href="${esc(p.payment_url)}" target="_blank" rel="noopener">$${p.usd}</a>`:`<small>$${p.usd} — link soon</small>`}</div>`;
+  }).join('');
   $('#credpanel').innerHTML = `
     <div class="big">${(c.balance||0).toLocaleString()} <small style="font-size:12px;color:var(--soft)">credits left</small></div>
     <p style="font:12.5px var(--soft);color:var(--soft);margin:6px 0">This search has cost you <b>${(c.spent.spent||0).toLocaleString()}</b> credits so far (${(c.spent.calls||0)} model calls). It stops costing the day you stop needing it.</p>
     ${packs}
+    <p style="font-size:11px;color:var(--soft);margin:8px 2px 4px;line-height:1.5">Interview counts are an estimate, not a promise — you approve every application, and results depend on you and the market. A pack more than covers a full search; you'll run out of jobs before you run out of credits.</p>
     <input id="redeem-code" placeholder="Redeem a code (FINDS-XXXX)">
     <button class="btn ghost" id="redeem-go" style="width:100%">Redeem</button>`;
   $('#redeem-go').onclick = async () => {
@@ -692,6 +702,65 @@ async function credLoad(){
 }
 $('#credpill').onclick = e => { e.stopPropagation(); $('#credpanel').classList.toggle('on'); credLoad(); };
 document.addEventListener('click', e => { if(!e.target.closest('#credwrap')) $('#credpanel').classList.remove('on'); });
+
+/* ---- settings: model + keys ---- */
+let SET = null;
+function setInput(id,ph,val){return `<input id="${id}" placeholder="${ph}" value="${val||''}" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--panel);margin:5px 0">`;}
+async function setLoad(){
+  SET = await fetch('/api/settings').then(r=>r.json()).catch(()=>null);
+  if(!SET){ $('#setpanel').innerHTML='<p>settings unavailable</p>'; return; }
+  const provs = SET.providers||{};
+  const cur = provs[SET.provider]||{};
+  const opts = Object.entries(provs).map(([k,p])=>`<option value="${k}" ${k===SET.provider?'selected':''}>${esc(p.label)}</option>`).join('');
+  const keyInfo = (SET.keys||{})[SET.provider]||{};
+  const keyLine = keyInfo.present ? `<small style="color:var(--soft)">key set ••••${esc(keyInfo.last4)}${keyInfo.from_env?' (from environment)':''}</small>` : `<small style="color:var(--soft)">no key yet — paste one below</small>`;
+  const models = (cur.models||[]);
+  const modelOpts = models.length ? `<datalist id="modellist">${models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>` : '';
+  $('#setpanel').innerHTML = `
+    <div style="font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:4px">Model &amp; keys</div>
+    <p style="font-size:11.5px;color:var(--soft);margin:2px 0 8px">Bring your own key — free and never metered. Saved on this machine only (unencrypted, in your local data folder), never sent anywhere but your provider. For extra safety you can set it as an environment variable instead.</p>
+    <label style="font-size:12px">Provider</label>
+    <select id="set-prov" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--panel);margin:5px 0">${opts}</select>
+    <label style="font-size:12px">Model ${cur.can_list?`<a href="#" id="set-fetch" style="color:var(--amber);font-size:11px;margin-left:6px">fetch live list</a>`:''}</label>
+    <input id="set-model" list="modellist" placeholder="${esc(cur.default_model||'')}" value="${esc(SET.model||'')}" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--panel);margin:5px 0">${modelOpts}
+    <label style="font-size:12px">API key ${keyLine}</label>
+    ${setInput('set-key','paste key (leave blank to keep current)','')}
+    ${SET.provider==='custom'?`<label style="font-size:12px">Base URL (OpenAI-compatible)</label>${setInput('set-base','http://localhost:11434/v1',SET.base_url)}`:''}
+    <details style="margin:8px 0"><summary style="font-size:12px;cursor:pointer;color:var(--soft)">Scraping proxy (Bright Data — optional)</summary>
+      <p style="font-size:11px;color:var(--soft);margin:6px 0">Protects your accounts with a residential IP. Paste your zone URL; leave blank to egress directly.</p>
+      ${setInput('set-proxy', SET.proxy_set?'proxy set — paste to change':'http://user:pass@brd.superproxy.io:22225', '')}
+    </details>
+    <div style="display:flex;gap:8px;margin-top:6px">
+      <button class="btn" id="set-save" style="flex:1">Save</button>
+      <button class="btn ghost" id="set-test" style="flex:1">Test connection</button>
+    </div>
+    <div id="set-result" style="font-size:12px;margin-top:8px;min-height:16px"></div>`;
+  $('#set-prov').onchange = async () => {
+    await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('#set-prov').value})});
+    setLoad();
+  };
+  if($('#set-fetch')) $('#set-fetch').onclick = async (e)=>{ e.preventDefault(); $('#set-result').textContent='fetching models…';
+    const r = await fetch('/api/settings/models',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(x=>x.json());
+    const dl=$('#modellist'); if(dl&&r.models){ dl.innerHTML=r.models.map(m=>`<option value="${esc(m)}">`).join(''); $('#set-result').textContent=`${r.models.length} models available — type to filter`; } };
+  $('#set-save').onclick = async () => {
+    const patch = {provider:$('#set-prov').value, model:$('#set-model').value};
+    if($('#set-key').value) patch.api_key=$('#set-key').value;
+    if($('#set-base')) patch.base_url=$('#set-base').value;
+    if($('#set-proxy')&&$('#set-proxy').value) patch.proxy_url=$('#set-proxy').value;
+    $('#set-result').textContent='saving…';
+    await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
+    $('#set-result').innerHTML='<span style="color:#2f9e5f">saved.</span>'; setLoad();
+  };
+  $('#set-test').onclick = async () => {
+    $('#set-result').textContent='testing a real call…';
+    const r = await fetch('/api/settings/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(x=>x.json());
+    $('#set-result').innerHTML = r.ok
+      ? `<span style="color:#2f9e5f">✓ ${esc(r.provider)} · ${esc(r.model)} · ${r.latency_ms}ms — replied ${esc(JSON.stringify(r.reply))}</span>`
+      : `<span style="color:#d05252">✗ ${esc(r.error||'failed')}</span>`;
+  };
+}
+$('#setbtn').onclick = e => { e.stopPropagation(); $('#setpanel').classList.toggle('on'); if($('#setpanel').classList.contains('on')) setLoad(); };
+document.addEventListener('click', e => { if(!e.target.closest('#setwrap')) $('#setpanel').classList.remove('on'); });
 async function footerLoad(){
   const l = await fetch('/api/links').then(r=>r.json()).catch(()=>null);
   $('#sitefooter').innerHTML = l ?

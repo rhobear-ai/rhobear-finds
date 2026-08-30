@@ -1,7 +1,6 @@
 """Generate sanitized smart-link portfolio from the evidence ledger."""
-from pathlib import Path
 from . import candidate, evidence
-ROOT=Path(__file__).resolve().parent.parent
+from .paths import ROOT
 def build():
  evidence.sync(); p=candidate.public_view(); claims=candidate.claims().get('claims',[])
  cards=''.join(f'<article data-domain="{c["competency"]}"><h2>{c["competency"].replace("_"," ").title()}</h2><p>{c["claim"]}</p></article>' for c in claims if c.get('public_safe') is True)

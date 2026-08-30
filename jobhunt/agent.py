@@ -24,14 +24,13 @@ Two hard rules:
 from __future__ import annotations
 
 import json
-import pathlib
 import re
 
 import yaml
 
 from . import candidate, db, llm
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 THRESHOLDS = ROOT / "config" / "thresholds.yaml"
 
 SYSTEM = """You are the career agent inside RHOBEAR Finds. You are talking to the

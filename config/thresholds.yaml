@@ -134,3 +134,14 @@ background:
     - roles requiring an active security clearance
     prefer:
     - employers that publish fair-chance language
+
+# Self-reported through chat. Unverified: never shown as evidence
+# until the user confirms it.
+self_reported:
+- claim: Built authenticated OpenAI-compatible, MCP, and hub-to-hub integration surfaces with scoped tools
+    and secure pairing
+  competency: enterprise_integrations
+  applies_to:
+  - chase/Associate Technical Account Manager
+  verified: false
+  added_at: '2026-08-30T05:46:31+00:00'

@@ -1,14 +1,31 @@
 """Canonical candidate profile and provenance hashes."""
 from __future__ import annotations
-import json, pathlib, yaml
+import json, yaml
 from functools import lru_cache
 from .db import stable_hash
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 PROFILE_PATH = ROOT / "config" / "candidate.yaml"
 CLAIMS_PATH = ROOT / "config" / "evidence_claims.yaml"
 FILTERS_PATH = ROOT / "config" / "filters.json"
 THRESHOLDS_PATH = ROOT / "config" / "thresholds.yaml"
+
+
+def _bootstrap_from_examples() -> None:
+    """A fresh clone ships only *.example.yaml (the real files hold PII and are
+    git-ignored). On first run, seed the private files from the templates so the
+    app starts; onboarding then fills them in. Never overwrites an existing file."""
+    for real, example in ((PROFILE_PATH, PROFILE_PATH.with_suffix(".example.yaml")),
+                          (CLAIMS_PATH, CLAIMS_PATH.with_suffix(".example.yaml"))):
+        try:
+            if not real.exists() and example.exists():
+                real.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+        except OSError:
+            pass
+
+
+_bootstrap_from_examples()
+
 
 @lru_cache(maxsize=1)
 def load() -> dict:

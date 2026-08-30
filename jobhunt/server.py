@@ -33,7 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import agent, career, credits, db, notify, onboard, tailor
-from . import apply_engine, portfolio_page, proxy_provider, sessions
+from . import apply_engine, portfolio_page, sessions, settings
 
 BRAND = "RHOBEAR Finds"
 HOST = os.environ.get("FINDS_HOST", "127.0.0.1")
@@ -172,7 +172,6 @@ def _start_refresh() -> dict:
 
     def worker():
         try:
-            from .worker import run_cycle
             out = career.refresh_now()
             # The owner should not have to watch a dashboard to know the board moved.
             if isinstance(out, dict) and out.get("ranked"):
@@ -252,6 +251,7 @@ class Handler(BaseHTTPRequestHandler):
                     "metering": credits.metering_active(), "byo": credits.byo_key_present(),
                     "hosted": credits.hosted_enabled(), "balance": credits.balance(),
                     "spent": credits.spent_summary(), "packs": packs,
+                    "estimates": credits.pack_estimates(),
                     "links": credits.links()})
             if path == "/api/credits/redeem":
                 code = (self._body().get("code") or "").strip()
@@ -266,6 +266,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "hosted": credits.hosted_enabled()})
             if path == "/api/links":
                 return self._send(200, credits.links())
+            if path == "/api/settings":
+                return self._send(200, settings.public())
             if path == "/healthz":
                 return self._send(200, {"ok": True, "service": BRAND})
             if path == "/api/status":
@@ -353,6 +355,14 @@ class Handler(BaseHTTPRequestHandler):
                 out = agent.chat(message, body.get("history"),
                                  body.get("track", "earn"))
                 return self._send(200, out)
+            if path == "/api/settings":
+                return self._send(200, settings.update(self._body()))
+            if path == "/api/settings/test":
+                return self._send(200, settings.test())
+            if path == "/api/settings/models":
+                eff = settings.resolve()
+                return self._send(200, {"models": settings.list_models(
+                    eff["provider"], eff["key"], eff["base_url"])})
             if path == "/api/refresh":
                 return self._send(200, _start_refresh())
             if path == "/api/schedule/pause":

@@ -26,7 +26,6 @@ Honesty constraints:
 """
 from __future__ import annotations
 
-import json
 import os
 import pathlib
 import shutil
@@ -36,8 +35,7 @@ import time
 
 from . import db, notify, proxy_provider, sessions
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-
+from .paths import ROOT
 _STATE = {
     "phase": "idle",     # idle|starting|recording|compiling|ready|handoff|done
     "session_id": None,

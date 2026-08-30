@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from .paths import ROOT
 DEFAULT_DB = ROOT / "data" / "jobs.db"
 
 

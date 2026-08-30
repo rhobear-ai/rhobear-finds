@@ -1,8 +1,9 @@
 """Generate honest, ATS-readable DOCX/PDF résumé variants from the canonical profile."""
 from __future__ import annotations
-import pathlib, re, json
+import re, json
 from . import db, candidate
-ROOT=pathlib.Path(__file__).resolve().parent.parent; OUT=ROOT/"out"/"generated"; DOC=ROOT/"documents"
+from .paths import ROOT
+OUT=ROOT/"out"/"generated"; DOC=ROOT/"documents"
 LANE_FOCUS={"solutions":["AI systems delivery","Solutions engineering","Technical discovery and customer implementation","MCP/API integrations","Production operations and troubleshooting"],"platform":["Agent orchestration and RAG","Model routing and cost/reliability","Fine-tuning and GPU serving","Secure integrations and authentication","Product systems and technical program delivery"],"operations":["Revenue systems and enablement","Sales leadership and coaching","Web production and digital operations","Business systems and process design","Technical translation for revenue teams"]}
 def text(lane="solutions", job=None):
  p=candidate.load(); ident=p["identity"]; pos=p["positioning"]; lines=[ident["name"],f'{ident["location"]} | {ident["phone"]} | {ident["email"]}',f'{ident["linkedin"]} | {ident["github"]}','',pos["headline"],pos["thesis"],'','CORE CAPABILITIES']+['• '+x for x in LANE_FOCUS.get(lane,LANE_FOCUS["solutions"])] + ['','SELECTED VERIFIED EVIDENCE']

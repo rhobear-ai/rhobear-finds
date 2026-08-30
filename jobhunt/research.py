@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, requests
+import json
 from . import db
 def company(job_id):
  c=db.connect(); j=c.execute('select * from jobs where id=?',(job_id,)).fetchone();

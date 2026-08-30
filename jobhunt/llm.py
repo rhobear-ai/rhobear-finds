@@ -50,8 +50,51 @@ def _key(provider):
     var = "ZAI_API_KEY" if provider == "zai" else "OPENROUTER_API_KEY"
     k = os.environ.get(var)
     if not k:
+        try:
+            from . import settings
+            k = settings._load().get("keys", {}).get(provider, "")
+        except Exception:  # noqa: BLE001
+            k = ""
+    if not k:
         raise LLMError(f"{var} is not set")
     return k
+
+
+class _Resp:
+    """Minimal Response shim so the chat() loop can read a non-OpenAI provider
+    (Anthropic messages API) the same way it reads an OpenAI one."""
+    def __init__(self, status_code, body):
+        self.status_code = status_code
+        self._body = body
+        self.encoding = "utf-8"
+        self.text = json.dumps(body)[:2000]
+
+    def json(self):
+        return self._body
+
+
+def _anthropic(base_url, key, model, messages, effort, max_tokens, temperature):
+    sys_txt = "\n".join(m["content"] for m in messages if m.get("role") == "system")
+    turns = [{"role": ("assistant" if m["role"] == "assistant" else "user"),
+              "content": m["content"]}
+             for m in messages if m.get("role") in ("user", "assistant")]
+    payload = {"model": model, "messages": turns, "max_tokens": max_tokens,
+               "temperature": temperature}
+    if sys_txt:
+        payload["system"] = sys_txt
+    r = requests.post(f"{base_url}/messages", headers={
+        "x-api-key": key, "anthropic-version": "2023-06-01",
+        "content-type": "application/json"}, json=payload, timeout=180)
+    if not r.ok:
+        return _Resp(r.status_code, {"error": {"message": r.text[:300]}})
+    b = r.json()
+    text = "".join(blk.get("text", "") for blk in b.get("content", [])
+                   if blk.get("type") == "text")
+    usage = b.get("usage", {})
+    return _Resp(200, {"choices": [{"message": {"content": text},
+                                    "finish_reason": b.get("stop_reason")}],
+                       "usage": {"prompt_tokens": usage.get("input_tokens", 0),
+                                 "completion_tokens": usage.get("output_tokens", 0)}})
 
 
 def _post(provider, model, messages, effort, max_tokens, temperature):
@@ -66,6 +109,24 @@ def _post(provider, model, messages, effort, max_tokens, temperature):
         payload = {"model": model, "messages": messages, "max_tokens": max_tokens,
                    "temperature": temperature}
         return requests.post(url, headers=headers, json=payload, timeout=180)
+    if provider == "byo":
+        # The user's chosen provider/model/key (settings.py). Model comes from
+        # the caller so a fallback rung can override it.
+        from . import settings
+        spec = settings.resolve()
+        key = spec["key"]
+        if not key:
+            raise LLMError(f"no API key set for {spec['provider']} — open Settings")
+        base, wire = spec["base_url"], spec["wire"]
+        if wire == "anthropic":
+            return _anthropic(base, key, model, messages, effort, max_tokens, temperature)
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        if "openrouter" in base:
+            headers |= {"HTTP-Referer": "https://rhobear.ai", "X-Title": "RHOBEAR Finds"}
+        payload = {"model": model, "messages": messages, "max_tokens": max_tokens,
+                   "temperature": temperature}
+        return requests.post(f"{base}/chat/completions", headers=headers,
+                             json=payload, timeout=180)
     if provider == "zai":
         url, extra = f"{ZAI_BASE}/chat/completions", {"reasoning_effort": effort}
         headers = {"Authorization": f"Bearer {_key('zai')}",
@@ -80,6 +141,20 @@ def _post(provider, model, messages, effort, max_tokens, temperature):
     return requests.post(url, headers=headers, json=payload, timeout=180)
 
 
+def _byo_rungs():
+    """Rungs for bring-your-own-key mode: the user's chosen model first, then a
+    free OpenRouter fallback if they happen to have an OpenRouter key set, so a
+    transient provider hiccup still completes."""
+    from . import settings
+    spec = settings.resolve()
+    rungs = [("byo", "byo", spec["model"])]
+    or_key = os.environ.get("OPENROUTER_API_KEY") or \
+        settings._load().get("keys", {}).get("openrouter", "")
+    if or_key and not (spec["provider"] == "openrouter" and ":free" in spec["model"]):
+        rungs.append(("free-fallback", "openrouter", "z-ai/glm-5.2:free"))
+    return rungs
+
+
 def chat(messages, *, effort="low", max_tokens=4000, temperature=0.2,
          cascade=None, on_rung=None, purpose="general"):
     """Try each rung in order. Returns text. Raises only if every rung fails.
@@ -91,7 +166,7 @@ def chat(messages, *, effort="low", max_tokens=4000, temperature=0.2,
     if credits.metering_active():
         credits.require(purpose)
         cascade = [("hosted", "hosted", None)]
-    rungs = cascade or CASCADE
+    rungs = cascade or _byo_rungs()
     errors = []
     for label, provider, model in rungs:
         budget = max_tokens
@@ -124,8 +199,10 @@ def chat(messages, *, effort="low", max_tokens=4000, temperature=0.2,
                 if on_rung:
                     on_rung(label)
                 return content
-            except requests.RequestException as e:
-                errors.append(f"{label}: {type(e).__name__}")
+            except (requests.RequestException, LLMError) as e:
+                # A rung with no key (LLMError) or a network fault must not abort
+                # the cascade — descend to the next rung (e.g. the free fallback).
+                errors.append(f"{label}: {e}")
                 break
         time.sleep(0.4)
     raise LLMError("all rungs failed -> " + " | ".join(errors[-6:]))
