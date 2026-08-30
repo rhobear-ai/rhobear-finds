@@ -1,6 +1,17 @@
 """Drive the RHOBEAR Finds dashboard like its owner would. Screenshots land in out/."""
-import json, pathlib, sys, time
+import json, pathlib, sys, time, os
 from playwright.sync_api import sync_playwright
+
+def _chrome():
+    if os.environ.get("FINDS_CHROME"):
+        return os.environ["FINDS_CHROME"]
+    import glob
+    for pat in (pathlib.Path.home() / "AppData/Local/ms-playwright/chromium-*/chrome-win*/chrome.exe",
+                "/ms-playwright/chromium-*/chrome-linux/chrome"):
+        hits = sorted(glob.glob(str(pat)))
+        if hits:
+            return hits[-1]
+    return None  # playwright's own bundled browser
 
 BASE = "http://127.0.0.1:8797/"
 OUT = pathlib.Path("out"); OUT.mkdir(exist_ok=True)
@@ -11,7 +22,7 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ((" - " + detail) if detail else ""))
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=r"C:\Users\slang\AppData\Local\ms-playwright\chromium-1234\chrome-win64\chrome.exe")
+    browser = pw.chromium.launch(executable_path=_chrome())
     page = browser.new_page(viewport={"width": 1280, "height": 950})
     page.goto(BASE, wait_until="networkidle")
     time.sleep(1.5)

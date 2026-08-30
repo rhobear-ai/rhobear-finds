@@ -203,3 +203,35 @@ snapshot ingestion (two still running); session-vault health panel in the UX
   `config/credits.yaml → links`. Keep them real; keep them honest.
 - **License is MIT** (LICENSE + pyproject). Not Apache. Do not add attribution
   requirements beyond MIT's.
+
+---
+
+## Single-user, by design (2026-08-29, owner directive)
+
+This is ONE person's tool. There are no accounts, no teams, no multi-device
+sync, no work-computer profile — do not add them. "Sign up" means the local
+onboarding conversation; the only account-ish artifact is a gateway token for
+users who buy hosted credits.
+
+## Linux is a first-class target
+
+Many users will run this on a VPS. Pure-Python everywhere (pathlib, no
+registry tricks), POSIX-safe subprocess use, browser-detection in the
+acceptance test works on both platforms. One honest constraint: the
+RECORD step of an apply flow needs a real Chrome and a human, so a headless
+VPS records on the user's desktop and compiles/replays anywhere.
+
+## The gateway (hosted credits) — intent and flagged limits
+
+The gateway exists so our API key NEVER reaches a user's machine — not in
+code, not in configs, not recoverable by dissection. Users hold only a
+metered account token; the key lives solely in the gateway process on the
+owner's server. It is an extra layer on purpose: you cannot call the model
+without passing the gateway, and the gateway only lets you pass if your
+balance says so.
+
+The owner's directive: if the implementer lacks the conceptual knowledge to
+make that secure, FLAG it for a professional. `gateway/SECURITY.md` is that
+flag — TLS/edge, brute-force lockout, abuse caps, sqlite-at-scale, key
+rotation, and Stripe webhook verification all need review before public
+exposure. The desktop app is fully functional without the gateway (BYO key).

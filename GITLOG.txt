@@ -1,3 +1,4 @@
+e653758 feat: production layer — signup onboarding, credit packs + token meter, portfolio generator
 99c0a79 feat: apply engine on AutomatiQ, notifications, crons surface, narrated UX
 1a08c9c feat: grade v3 board, finds-ui server, and the onboard agent
 e1e0146 docs: hand off RHOBEAR Finds build state
@@ -25,30 +26,3 @@ cb6388a fix: enforce geography and compensation gates
 610863e chore: add Hermes career MCP installer
 a9e08b4 feat: implement evidence-backed persistent career agent
 b88142f chore: preserve initial jobhunt pipeline baseline
-99c0a79 2026-08-29 feat: apply engine on AutomatiQ, notifications, crons surface, narrated UX
-1a08c9c 2026-08-29 feat: grade v3 board, finds-ui server, and the onboard agent
-e1e0146 2026-08-29 docs: hand off RHOBEAR Finds build state
-9a3e6b6 2026-08-29 fix: bind Finds dashboard to dedicated port
-b89be66 2026-08-29 feat: build RHOBEAR Finds execution surface
-c6fd7ee 2026-08-29 fix: make Firecrawl job ids deterministic
-28df01b 2026-08-29 chore: ignore generated career outputs
-00f7c7b 2026-08-29 feat: add Firecrawl bridge-job fallback
-96c498f 2026-08-29 feat: harvest all RemoteOK roles for bridge queue
-3de9e46 2026-08-29 fix: use canonical rhobear career email
-070ed4a 2026-08-29 docs: teach Hermes two-lane career policy
-cab3a68 2026-08-29 fix: classify fast bridge management roles
-a5be76b 2026-08-29 feat: split primary and fast bridge job queues
-bcf36bc 2026-08-29 fix: isolate artifact transactions in career cycle
-54256b6 2026-08-29 feat: prioritize 120k roles with flexible 50k bridge floor
-c2a4acf 2026-08-29 feat: normalize salary employment and travel fields
-465835a 2026-08-29 fix: support production text job identifiers
-3ff5f33 2026-08-29 fix: harvest ATS sources every career cycle
-dfc192e 2026-08-29 fix: ground company dossier in preserved posting
-3000562 2026-08-29 feat: add sourced company research and interview coaching
-82b05b4 2026-08-29 fix: migrate-compatible application status writes
-8ff85fc 2026-08-29 fix: close stale legacy score audit rows
-e6dec3c 2026-08-29 feat: register full career MCP surface
-cb6388a 2026-08-29 fix: enforce geography and compensation gates
-610863e 2026-08-29 chore: add Hermes career MCP installer
-a9e08b4 2026-08-29 feat: implement evidence-backed persistent career agent
-b88142f 2026-08-29 chore: preserve initial jobhunt pipeline baseline

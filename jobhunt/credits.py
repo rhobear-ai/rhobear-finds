@@ -89,6 +89,17 @@ def metering_active() -> bool:
 
 
 def balance() -> int:
+    """Hosted mode: the RELAY is the meter of record. BYO/local: local ledger."""
+    if metering_active():
+        try:
+            import requests
+            token = os.environ.get("FINDS_ACCOUNT_TOKEN", "")
+            url = hosted_relay().rsplit("/", 1)[0] + "/balance"
+            r = requests.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=10)
+            if r.ok:
+                return int(r.json()["balance"])
+        except Exception:                              # noqa: BLE001 — offline:
+            pass                                       # fall back to local ledger
     con = _con()
     row = con.execute("SELECT balance_after FROM credit_ledger "
                       "ORDER BY id DESC LIMIT 1").fetchone()
