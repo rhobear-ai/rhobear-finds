@@ -29,3 +29,4 @@ dist/
 build/_work/
 *.exe
 .wix/
+*.egg-info/

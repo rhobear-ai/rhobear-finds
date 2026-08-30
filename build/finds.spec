@@ -1,8 +1,11 @@
 # PyInstaller spec for RHOBEAR Finds — a one-file desktop EXE.
 #   build:  pyinstaller build/finds.spec --noconfirm --clean
-# Produces dist/RHOBEAR-Finds(.exe). It starts the local board and opens the
-# browser. Writable state (DB, your config, résumés) lives under a per-user
-# data dir (%LOCALAPPDATA%\RHOBEAR Finds on Windows), NOT inside the bundle.
+# Produces dist/RHOBEAR-Finds(.exe). It opens as a real native app window
+# (pywebview/WebView2), not a console + browser tab. Writable state (DB, your
+# config, résumés) lives under a per-user data dir (%LOCALAPPDATA%\RHOBEAR
+# Finds on Windows), NOT inside the bundle. pywebview's PyInstaller hook
+# (bundled in pyinstaller-hooks-contrib) picks up its WebView2/pythonnet
+# backend automatically — no manual hiddenimports needed for it.
 import pathlib
 from PyInstaller.utils.hooks import collect_submodules
 
@@ -47,7 +50,7 @@ _icon = ROOT / "jobhunt" / "ui" / "assets" / "finds.ico"
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],   # onefile: everything inside EXE()
     name="RHOBEAR-Finds",
-    console=True,          # keep a console so "close window to stop" is honest
+    console=False,         # a real app window (pywebview), no console box
     disable_windowed_traceback=False,
     icon=str(_icon) if _icon.exists() else None,
 )

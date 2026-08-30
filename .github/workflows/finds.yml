@@ -1,7 +1,7 @@
 name: RHOBEAR Finds
 on:
   push:
-    branches: [main, codex/rhobear-finds]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -17,30 +17,10 @@ jobs:
       - run: python -m compileall -q jobhunt
       - run: python -m unittest discover -s tests -v
       - run: finds status
-      - name: Build executable package
+      - name: Build the sdist/wheel (source distribution, not the desktop app)
         run: python -m pip install build && python -m build --wheel --outdir dist
       - uses: actions/upload-artifact@v4
         with:
           name: rhobear-finds-package
           path: dist/
           if-no-files-found: ignore
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-      - name: Deploy to RHOBEAR VPS
-        env:
-          VPS_SSH_KEY: ${{ secrets.FINDS_VPS_SSH_KEY }}
-          VPS_HOST: ${{ secrets.FINDS_VPS_HOST }}
-        run: |
-          test -n "$VPS_SSH_KEY" -a -n "$VPS_HOST"
-          install -m 600 /dev/stdin "$RUNNER_TEMP/key" <<< "$VPS_SSH_KEY"
-          rsync -az --delete --exclude data --exclude documents --exclude .venv --exclude out ./ "deploy@$VPS_HOST:/opt/rhobear/projects/jobhunt/"
-          ssh -i "$RUNNER_TEMP/key" "deploy@$VPS_HOST" 'cd /opt/rhobear/projects/jobhunt && .venv/bin/python -m compileall -q jobhunt && sudo systemctl restart rhobear-finds-dashboard.service || true'
-      - name: Publish rollback metadata
-        run: git rev-parse HEAD > rollback-commit.txt
-      - uses: actions/upload-artifact@v4
-        with: {name: rhobear-finds-rollback, path: rollback-commit.txt}
