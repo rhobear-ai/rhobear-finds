@@ -78,4 +78,25 @@ class WorkerCycleTests(unittest.TestCase):
   self.assertIn('boom — original error',row['error'])
 
 
+ def test_next_window_and_cold_boot_catchup(self):
+  """Scheduler math: next window skips into the future correctly, and a boot
+  with zero completed cycles today reads as cold (self-heal), while a boot
+  after a completed cycle does not."""
+  import datetime
+  from jobhunt import server as finds_server
+  now=datetime.datetime(2026,8,31,11,20,tzinfo=datetime.timezone.utc)
+  nxt=finds_server._next_window(now)
+  self.assertEqual((nxt.hour,nxt.minute,nxt.day),(13,0,31))
+  late=datetime.datetime(2026,8,31,19,5,tzinfo=datetime.timezone.utc)
+  nxt2=finds_server._next_window(late)
+  self.assertEqual((nxt2.hour,nxt2.minute),(8,0))
+  self.assertEqual(nxt2.date(),(late+datetime.timedelta(days=1)).date())  # Sep 1, after month rollover
+  c=db.connect(self.path)
+  self.assertFalse(finds_server._completed_today(c,now))
+  c.execute("insert into run_cycles(cycle_key,trigger,status,started_at) values('k','scheduled','complete',?)",(now.strftime('%Y-%m-%dT%H:%M:%S+00:00'),))
+  c.commit()
+  self.assertTrue(finds_server._completed_today(c,now))
+  c.close()
+
+
 if __name__=='__main__': unittest.main()
