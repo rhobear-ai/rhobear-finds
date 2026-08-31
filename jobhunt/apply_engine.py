@@ -80,11 +80,12 @@ def _model_args() -> list[str]:
     """AutomatiQ model flags from whatever BYO key this machine actually has.
 
     Precedence: explicit env overrides > DeepSeek direct (text agent,
-    api.deepseek.com) > Z.ai (agent glm-5.3-flash, vision recorder glm-4.5v)
+    api.deepseek.com) > Z.ai (glm-5.3-flash for BOTH agent and vision
+    recorder — owner directive 2026-08-31: cheaper and smarter than 4.5v)
     > OpenRouter rung. NO Google Gemini anywhere: not a provider of ours, not
     a fallback. The recorder model MUST be vision-capable (it watches the
-    recorded clips) and DeepSeek's direct API is text-only, so the recorder
-    rides Z.ai GLM vision.
+    recorded clips); DeepSeek's direct API is text-only, so the recorder
+    rides Z.ai GLM.
     """
     model = os.environ.get("FINDS_AQ_MODEL", "").strip()
     recorder = os.environ.get("FINDS_AQ_RECORDER_MODEL", "").strip()
@@ -94,11 +95,11 @@ def _model_args() -> list[str]:
             model = "deepseek/deepseek-chat"
         if os.environ.get("ZAI_API_KEY"):
             model = model or "zai/glm-5.3-flash"
-            recorder = recorder or "zai/glm-4.5v"
+            recorder = recorder or "zai/glm-5.3-flash"
         elif not model and os.environ.get("OPENROUTER_API_KEY"):
             model = "openrouter/deepseek/deepseek-chat"
     if not recorder and os.environ.get("OPENROUTER_API_KEY"):
-        recorder = recorder or "openrouter/z-ai/glm-4.5v"
+        recorder = recorder or "openrouter/z-ai/glm-5.3-flash"
     args = []
     if model:
         args += ["--model", model]
@@ -164,9 +165,14 @@ def _record_flow(job_id: str, binpath: str):
     workdir = sessions.SESSIONS / "automatiq" / f"{sessions.re_sub(domain)}-{int(time.time())}"
     workdir.mkdir(parents=True, exist_ok=True)
     _WORKDIR = workdir
+    session_id = state().get("session_id") or f"aq{int(time.time())}"
 
     proxy = proxy_provider.sticky_for(url)
-    cmd = [binpath, "record", url, *_model_args()]
+    # --name is NOT cosmetic: without it automatiq blocks on an interactive
+    # session-name prompt (ask_session_name) nobody can see, and writes output
+    # to a TEMP dir the engine's workdir never sees. With it: no prompt, and
+    # OUTPUT_DIR = workdir/<name> where _find_script can reach it.
+    cmd = [binpath, "record", url, "--name", f"finds-{session_id}", *_model_args()]
     if proxy:
         cmd += ["--proxy", proxy]
 
@@ -185,7 +191,13 @@ def _record_flow(job_id: str, binpath: str):
     creation = 0
     if os.name == "nt":
         creation = subprocess.CREATE_NEW_CONSOLE   # the recording console, visible
-    _PROC = subprocess.Popen(cmd, cwd=workdir, creationflags=creation)
+    # Console output is ALSO captured to the workdir: the recorder can die
+    # silently in a console nobody is watching, and 'the recording just
+    # disappeared' must never be undiagnosable again (2026-08-31 x3).
+    console_log = open(workdir / "record-console.log", "w", encoding="utf-8")
+    _PROC = subprocess.Popen(cmd, cwd=workdir, creationflags=creation,
+                             stdout=console_log, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL)
 
     # Wait for the human to finish (Ctrl+C in the console or Done in the dashboard).
     while _PROC.poll() is None and state()["phase"] not in ("done", "idle"):
@@ -201,15 +213,28 @@ def _compile(job_id: str, domain: str, workdir: pathlib.Path):
     _set(phase="compiling",
          message="done — hands off. I'm writing the script for this site.")
     binpath = _automatiq_bin()
+    ok, script, returncode = False, None, None
     try:
-        out = subprocess.run(
-            [binpath, "agent", "--target", str(workdir)],
-            cwd=str(workdir), capture_output=True, text=True, timeout=60 * 25)
-        ok = out.returncode == 0
+        # The agent CLI is interactive by design (prompt_toolkit). Piping it —
+        # capture_output — crashes with NoConsoleScreenBufferError at the first
+        # prompt, which was the original 2026-08-29 "compile failed (exit 1)".
+        # Give it a real, visible console; the owner can watch the analysis.
+        creation = subprocess.CREATE_NEW_CONSOLE if os.name == "nt" else 0
+        proc = subprocess.Popen([binpath, "agent", "--target", str(workdir)],
+                                cwd=str(workdir), creationflags=creation)
+        try:
+            returncode = proc.wait(timeout=60 * 25)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            returncode = None
+        # The script is the truth, not the exit code: an interactive session
+        # can end messy (timeout, q, prompt crash) AFTER the script is written.
         script = _find_script(workdir)
+        ok = script is not None
     except Exception as exc:                           # noqa: BLE001
         ok, script = False, None
-        out = type("R", (), {"returncode": 1, "stdout": "", "stderr": str(exc)})()
+        returncode = -1
+        _set(phase="compiling", message=f"compile error: {exc}")
 
     if ok and script:
         code = pathlib.Path(script).read_text(encoding="utf-8", errors="replace")
@@ -237,9 +262,9 @@ def _compile(job_id: str, domain: str, workdir: pathlib.Path):
                      "Nothing was submitted.")
         notify.push("Compile failed",
                     f"{domain}: could not compile the apply flow "
-                    f"(exit {getattr(out, 'returncode', '?')}). Nothing was "
+                    f"(exit {returncode}). Nothing was "
                     f"submitted; re-record when ready.",
-                    payload={"job_id": job_id, "stderr": getattr(out, "stderr", "")[-800:]},
+                    payload={"job_id": job_id, "workdir": str(workdir)},
                     job_id=job_id, priority="high")
 
 
