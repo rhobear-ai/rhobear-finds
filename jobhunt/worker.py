@@ -22,8 +22,13 @@ def run_cycle(trigger='scheduled'):
     c=db.connect(); state=db.get_state(c,'career_status','active')
     if state in ('paused','hired'): c.close(); return {'status':'skipped','state':state}
     key=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H')+'-'+trigger
-    if c.execute('select 1 from run_cycles where cycle_key=?',(key,)).fetchone(): c.close(); return {'status':'already_done','cycle_key':key}
-    c.execute('insert into run_cycles(cycle_key,trigger,status,started_at) values(?,?,?,?)',(key,trigger,'running',db.now())); c.commit()
+    prior=c.execute('select status from run_cycles where cycle_key=?',(key,)).fetchone()
+    if prior and prior['status'] in ('running','complete'): c.close(); return {'status':'already_done','cycle_key':key}
+    if prior:
+        # Failed/interrupted earlier this hour — retry in place (cycle_key is UNIQUE).
+        c.execute('update run_cycles set trigger=?,status=?,started_at=?,error=NULL,completed_at=NULL where cycle_key=?',(trigger,'running',db.now(),key)); c.commit()
+    else:
+        c.execute('insert into run_cycles(cycle_key,trigger,status,started_at) values(?,?,?,?)',(key,trigger,'running',db.now())); c.commit()
     try:
         ev=evidence.sync(c)
         from .harvest import run as harvest_run

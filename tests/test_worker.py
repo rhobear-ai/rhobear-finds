@@ -103,6 +103,29 @@ class WorkerCycleTests(unittest.TestCase):
   c.close()
   self.assertEqual(n,1)               # worker insert + notify OR-IGNORE deduped
 
+ def test_failed_cycle_hour_is_retryable(self):
+  """already_done must mean 'running or complete', not 'a row exists' — a
+  failed cycle must be retryable within its hour or a single failure stalls
+  the always-on search until the next window."""
+  import datetime
+  key=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H')+'-unit'
+  c=db.connect(self.path)
+  c.execute("insert into run_cycles(cycle_key,trigger,status,started_at,error) values(?,'scheduled','failed',?,'database is locked')",(key,db.now()))
+  c.commit(); c.close()
+  ps=self._patches()
+  for p in ps: p.start()
+  try:
+   out=worker.run_cycle('unit')      # same key, same hour, but status=failed
+  finally:
+   for p in ps: p.stop()
+  self.assertEqual(out['status'],'complete')
+  c=db.connect(self.path)
+  n=c.execute('select COUNT(*) from run_cycles where cycle_key=?',(key,)).fetchone()[0]
+  st=c.execute('select status from run_cycles where cycle_key=?',(key,)).fetchone()[0]
+  c.close()
+  self.assertEqual(n,1)               # retried in place, not duplicated
+  self.assertEqual(st,'complete')
+
  def test_next_window_and_cold_boot_catchup(self):
   """Scheduler math: next window skips into the future correctly, and a boot
   with zero completed cycles today reads as cold (self-heal), while a boot
