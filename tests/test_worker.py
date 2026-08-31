@@ -78,6 +78,31 @@ class WorkerCycleTests(unittest.TestCase):
   self.assertIn('boom — original error',row['error'])
 
 
+ def test_notify_inside_alert_loop_does_not_deadlock(self):
+  """The alert loop must COMMIT its insert before notify.push opens its own
+  connection — otherwise notify waits on a lock the cycle itself holds and
+  dies with 'database is locked' after the 30s busy timeout (2026-08-31)."""
+  import sqlite3
+  def fake_push(subject, body, payload=None, job_id=None, priority='normal'):
+   con=sqlite3.connect(self.path, timeout=0.2)
+   con.execute("PRAGMA busy_timeout=200")
+   con.execute("INSERT OR IGNORE INTO alerts(job_id,priority,subject,body,payload,created_at) VALUES(?,?,?,?,?,?)",
+               (job_id,priority,subject,body,'{}','2026-08-31T00:00:00+00:00'))
+   con.commit(); con.close()
+   return {}
+  ps=self._patches()
+  ps.append(mock.patch('jobhunt.notify.push', side_effect=fake_push))
+  for p in ps: p.start()
+  try:
+   out=worker.run_cycle('unit')
+  finally:
+   for p in ps: p.stop()
+  self.assertEqual(out['status'],'complete')
+  c=db.connect(self.path)
+  n=c.execute("SELECT COUNT(*) FROM alerts WHERE subject LIKE '%Solutions Engineer%'").fetchone()[0]
+  c.close()
+  self.assertEqual(n,1)               # worker insert + notify OR-IGNORE deduped
+
  def test_next_window_and_cold_boot_catchup(self):
   """Scheduler math: next window skips into the future correctly, and a boot
   with zero completed cycles today reads as cold (self-heal), while a boot

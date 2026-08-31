@@ -50,10 +50,16 @@ def run_cycle(trigger='scheduled'):
             label=job['verdict']; priority='high' if label in ('APPLY_NOW','EARN_NOW') else 'normal'
             subject=f"{label}: {job['title']} at {job['company']}"
             c.execute("insert or ignore into alerts(job_id,priority,subject,body,payload,created_at) values(?,?,?,?,?,?)",(jid,priority,subject,f"Fit {job['fit']}, odds {job.get('odds')}. Direct application: {job['direct_url'] or job['url']}",json.dumps({'job':job,'artifact':art}),db.now()))
-            if c.execute("select changes()").fetchone()[0]:
+            inserted=c.execute("select changes()").fetchone()[0]
+            # Commit BEFORE notify: push() opens its own connection and inserts
+            # the same alert (UNIQUE(job_id,subject) makes it a no-op). Calling
+            # it inside this connection's uncommitted transaction deadlocked
+            # both — notify waited 30s on a lock the cycle itself held
+            # (regression: 2026-08-31 "database is locked").
+            c.commit()
+            if inserted:
                 from . import notify
                 notify.push(subject, f"Fit {job['fit']}, odds {job.get('odds')}. Open the dashboard to apply.", payload={'job_id': jid, 'verdict': label}, job_id=jid, priority=priority)
-            c.commit()
         c.execute('update run_cycles set status=?,completed_at=?,stats=? where cycle_key=?',('complete',db.now(),json.dumps(stats),key)); c.commit()
         return {'status':'complete',**stats}
     except Exception as exc:
