@@ -31,7 +31,7 @@ The LLM is a hard dependency (setup is a conversation; tailoring is model work).
 
 | Mode | You provide | Metered? | Best for |
 |------|-------------|----------|----------|
-| **Bring your own key** | `OPENROUTER_API_KEY` (free tier works), or Z.ai / Anthropic / Gemini / OpenAI / local Ollama-style endpoint | **No — free and ungated** | Anyone comfortable pasting a key |
+| **Bring your own key** | `DEEPSEEK_API_KEY` (direct, pennies), `OPENROUTER_API_KEY` (free tier works), or Z.ai / Anthropic / OpenAI / local Ollama-style endpoint | **No — free and ungated** | Anyone comfortable pasting a key |
 | **Hosted credits** | Nothing but a credit pack | Yes, transparently | People who don't want to touch an API key |
 
 Bring-your-own-key users are never metered and never gated. Hosted users buy a pack; the credits open the usage gate and a token meter runs. **Our API key never reaches your machine** — hosted calls pass through a gateway that swaps the key in server-side and meters against your balance (see [`gateway/SECURITY.md`](gateway/SECURITY.md)).

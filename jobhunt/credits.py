@@ -108,7 +108,7 @@ def hosted_enabled() -> bool:
 def byo_key_present() -> bool:
     if any(os.environ.get(k) for k in
            ("ZAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY",
-            "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
+            "DEEPSEEK_API_KEY", "OPENAI_API_KEY",
             "XAI_API_KEY")):
         return True
     # A key pasted into the Settings panel counts too — otherwise a BYO user

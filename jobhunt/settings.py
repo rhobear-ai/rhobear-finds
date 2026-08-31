@@ -28,8 +28,16 @@ PROVIDERS = {
         "default_model": "deepseek/deepseek-chat",
         "models": ["deepseek/deepseek-chat", "openai/gpt-4o-mini",
                    "anthropic/claude-3.5-sonnet", "meta-llama/llama-3.3-70b-instruct",
-                   "z-ai/glm-5.2:free", "google/gemini-2.0-flash-001"],
+                   "z-ai/glm-5.2:free"],
         "can_list": True,
+    },
+    "deepseek": {
+        "label": "DeepSeek (direct)",
+        "base_url": "https://api.deepseek.com",
+        "env": "DEEPSEEK_API_KEY", "wire": "openai",
+        "default_model": "deepseek-chat",
+        "models": ["deepseek-chat", "deepseek-reasoner"],
+        "can_list": False,
     },
     "openai": {
         "label": "OpenAI",
@@ -45,14 +53,6 @@ PROVIDERS = {
         "env": "ZAI_API_KEY", "wire": "openai",
         "default_model": "glm-5.3-flash",
         "models": ["glm-5.3-flash", "glm-4-flash"],
-        "can_list": False,
-    },
-    "gemini": {
-        "label": "Google Gemini",
-        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "env": "GEMINI_API_KEY", "wire": "openai",
-        "default_model": "gemini-2.0-flash",
-        "models": ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"],
         "can_list": False,
     },
     "anthropic": {

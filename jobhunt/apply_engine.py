@@ -79,22 +79,26 @@ def _automatiq_bin() -> str | None:
 def _model_args() -> list[str]:
     """AutomatiQ model flags from whatever BYO key this machine actually has.
 
-    Precedence: explicit env overrides > Gemini default > Z.ai (agent glm
-    5.3-flash, vision recorder glm-4.5v) > OpenRouter free rung. The recorder
-    model MUST be vision-capable: it watches the recorded clips.
+    Precedence: explicit env overrides > DeepSeek direct (text agent,
+    api.deepseek.com) > Z.ai (agent glm-5.3-flash, vision recorder glm-4.5v)
+    > OpenRouter rung. NO Google Gemini anywhere: not a provider of ours, not
+    a fallback. The recorder model MUST be vision-capable (it watches the
+    recorded clips) and DeepSeek's direct API is text-only, so the recorder
+    rides Z.ai GLM vision.
     """
     model = os.environ.get("FINDS_AQ_MODEL", "").strip()
     recorder = os.environ.get("FINDS_AQ_RECORDER_MODEL", "").strip()
     base = os.environ.get("FINDS_AQ_BASE_URL", "").strip()
     if not model:
-        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-            return []
+        if os.environ.get("DEEPSEEK_API_KEY"):
+            model = "deepseek/deepseek-chat"
         if os.environ.get("ZAI_API_KEY"):
-            model = "zai/glm-5.3-flash"
+            model = model or "zai/glm-5.3-flash"
             recorder = recorder or "zai/glm-4.5v"
-        elif os.environ.get("OPENROUTER_API_KEY"):
-            model = "openrouter/z-ai/glm-5.2:free"
-            recorder = recorder or "openrouter/google/gemini-2.0-flash-exp:free"
+        elif not model and os.environ.get("OPENROUTER_API_KEY"):
+            model = "openrouter/deepseek/deepseek-chat"
+    if not recorder and os.environ.get("OPENROUTER_API_KEY"):
+        recorder = recorder or "openrouter/z-ai/glm-4.5v"
     args = []
     if model:
         args += ["--model", model]
