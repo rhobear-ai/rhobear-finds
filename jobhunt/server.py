@@ -191,6 +191,76 @@ def _start_refresh() -> dict:
     return {"started": True, "running": True}
 
 
+SCHED_WINDOWS = ((8, 0), (13, 0), (18, 0))     # UTC — the crons the UI promises
+_sched_lock = threading.Lock()
+_sched_next = None                             # aware datetime of next planned fire
+
+
+def _next_window(now):
+    """Next scheduled window strictly after `now` (aware UTC datetime)."""
+    import datetime
+    cand = None
+    for h, m in SCHED_WINDOWS:
+        w = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if w <= now:
+            w += datetime.timedelta(days=1)
+        if cand is None or w < cand:
+            cand = w
+    return cand
+
+
+def _completed_today(con, now):
+    day = now.strftime("%Y-%m-%d")
+    return con.execute(
+        "SELECT 1 FROM run_cycles WHERE status='complete' "
+        "AND substr(started_at,1,10)=? LIMIT 1", (day,)).fetchone() is not None
+
+
+def _scheduler():
+    """Make the promised crons real. A dashboard that only DISPLAYS 08/13/18 UTC
+    while nothing fires them is not an always-on search — it is a screensaver.
+    Also catches up a cold boot: if no cycle has completed today (UTC), the
+    machine was off, and the search self-heals on the next tick instead of
+    waiting for the next window."""
+    import datetime, time as _time
+    global _sched_next
+    with _sched_lock:
+        _sched_next = _next_window(datetime.datetime.now(datetime.timezone.utc))
+    try:
+        con = db.connect()
+        state = db.get_state(con, "career_status", "active")
+        cold = state == "active" and not _completed_today(
+            con, datetime.datetime.now(datetime.timezone.utc))
+        con.close()
+    except Exception:
+        cold = False
+    if cold:
+        print(f"{BRAND} scheduler: no completed cycle today — catch-up fire now")
+        _start_refresh()
+    while True:
+        _time.sleep(30)
+        try:
+            now = datetime.datetime.now(datetime.timezone.utc)
+            with _sched_lock:
+                due = _sched_next is not None and now >= _sched_next
+            if not due:
+                continue
+            if _refresh_state["running"]:
+                # Never skip a window because a cycle is still running —
+                # re-check in 5 minutes instead of pushing to the next window.
+                with _sched_lock:
+                    _sched_next = now + datetime.timedelta(minutes=5)
+                continue
+            _start_refresh()
+            with _sched_lock:
+                _sched_next = _next_window(now)
+        except Exception as exc:              # noqa: BLE001 — never die silently
+            try:
+                notify.push("Scheduler error", str(exc), priority="high")
+            except Exception:                 # noqa: BLE001
+                pass
+
+
 def _schedule() -> dict:
     """The crons, made visible: three fixed daily cycles plus catch-up on boot."""
     import datetime
@@ -209,8 +279,12 @@ def _schedule() -> dict:
             cand += datetime.timedelta(days=1)
         upcoming.append({"utc": t, "in_hours": round((cand - now).total_seconds() / 3600, 1)})
     upcoming.sort(key=lambda x: x["in_hours"])
+    with _sched_lock:
+        nxt = _sched_next
     return {"state": state,
             "cycles_utc": runs, "next": upcoming[0], "upcoming": upcoming,
+            "scheduler": {"armed": nxt is not None,
+                          "next_utc": nxt.isoformat() if nxt else None},
             "last": dict(last) if last else None,
             "refresh_running": _refresh_state["running"]}
 
@@ -457,7 +531,8 @@ def serve():
     con.commit()
     con.close()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"{BRAND} on http://{HOST}:{PORT}/  (tracks: earn · chase)")
+    threading.Thread(target=_scheduler, daemon=True, name="finds-scheduler").start()
+    print(f"{BRAND} on http://{HOST}:{PORT}/  (tracks: earn · chase · scheduler armed)")
     server.serve_forever()
 
 
