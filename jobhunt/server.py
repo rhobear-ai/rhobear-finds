@@ -142,6 +142,15 @@ def _one_card(job_id: str) -> dict | None:
             except Exception:                     # noqa: BLE001 — the card must
                 art = None                        # render even if docs fail
         card["resume_download"] = art
+        if art:
+            # Owner review (2026-08-31): the tailored résumé is never a black
+            # box — one click opens the full text in the browser, every line
+            # visible and editable, before any download leaves the machine.
+            from urllib.parse import quote
+            card["resume_review"] = {
+                "view_path": f"/resume/view?job={quote(job_id, safe='')}&token={career.artifact_token(art['artifact_id'])}",
+                "job_id": job_id, "lane": lane,
+            }
     return card
 
 
@@ -289,6 +298,113 @@ def _schedule() -> dict:
             "refresh_running": _refresh_state["running"]}
 
 
+def _resume_review_page(job_id: str, artifact: dict) -> bytes:
+    """Owner review: the full tailored résumé, every line visible and
+    editable, with provenance and downloads. Answers 'what did the AI do to
+    my résumé' with the whole truth on one page."""
+    from . import resume as resume_mod
+    from urllib.parse import quote
+    con = db.connect()
+    job = con.execute("SELECT title, company FROM jobs WHERE id=?",
+                      (job_id,)).fetchone()
+    con.close()
+    txt_path = pathlib.Path(artifact["path"]).with_suffix(".txt")
+    if not txt_path.is_file():
+        resume_mod.generate(artifact["lane"] or "solutions", job_id)
+    content = txt_path.read_text(encoding="utf-8", errors="replace")
+
+    tailoring_bits = []
+    try:
+        con = db.connect()
+        srow = con.execute("SELECT hooks, reasons FROM scores WHERE job_id=? "
+                           "ORDER BY scored_at DESC LIMIT 1", (job_id,)).fetchone()
+        con.close()
+        if srow and srow["hooks"]:
+            hooks = json.loads(srow["hooks"])
+            if isinstance(hooks, list):
+                tailoring_bits = hooks[:3]
+    except Exception:                             # noqa: BLE001
+        pass
+
+    def _links(a):
+        tok = career.artifact_token(a["id"])
+        return f"/api/artifacts/{a['id']}?token={tok}"
+
+    con = db.connect()
+    rows = con.execute(
+        "SELECT * FROM artifacts WHERE job_id=? AND kind='resume' "
+        "ORDER BY created_at DESC, id DESC", (job_id,)).fetchall()
+    con.close()
+    by_mime, seen = {}, set()
+    for r in rows:
+        mime = r["mime_type"] or ""
+        key = ("docx" if "wordprocessing" in mime else
+               "pdf" if mime == "application/pdf" else
+               "txt" if mime == "text/plain" else None)
+        if key and key not in seen:
+            seen.add(key)
+            by_mime[key] = r
+    dl_docx = _links(by_mime["docx"]) if "docx" in by_mime else "#"
+    dl_pdf = _links(by_mime["pdf"]) if "pdf" in by_mime else "#"
+    dl_txt = _links(by_mime["txt"]) if "txt" in by_mime else "#"
+    title = html.escape(job["title"] if job else str(job_id))
+    company = html.escape(job["company"] if job else "")
+    lane = html.escape(str(artifact["lane"] or "solutions"))
+    body = html.escape(content)
+    hooks_html = "".join(f"<li>{html.escape(str(h))}</li>" for h in tailoring_bits)
+    hooks_section = (f"<ul class='hooks'>{''.join(hooks_html)}</ul>" if hooks_html
+                     else "<p class='muted'>Deterministic lane selection only — "
+                          "no model emphasis recorded for this job.</p>")
+    return f"""<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Résumé review — {title}</title><style>
+body{{font-family:system-ui,sans-serif;background:#f3f2ee;margin:0;color:#1d1c17}}
+header{{background:#211f3f;color:#fff;padding:14px 20px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}}
+header .brand b{{color:#b9b3ff}} .chip{{background:#34315e;border-radius:99px;padding:2px 10px;font-size:12px}}
+main{{max-width:820px;margin:18px auto;padding:0 14px}}
+.provenance{{background:#eef0ff;border:1px solid #c9c6f2;border-radius:10px;padding:12px 16px;font-size:14px}}
+.paper{{background:#fff;border:1px solid #d8d5cc;border-radius:8px;padding:26px 30px;margin:14px 0;
+  font-family:Arial,sans-serif;font-size:13.5px;line-height:1.5;white-space:pre-wrap;outline:none;min-height:400px}}
+.paper:focus{{border-color:#6d5cff}}
+.bar{{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}}
+button,.btn{{background:#211f3f;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}}
+.ghost{{background:#fff;color:#211f3f;border:1px solid #211f3f}}
+.saved{{color:#1a7f5a;font-weight:600;display:none}}
+.hooks{{margin:6px 0}} .muted{{color:#6b675f}} h4{{margin:14px 0 4px}}
+</style></head><body>
+<header><span class="brand"><b>RHOBEAR</b> Finds</span><span class="chip">résumé review</span>
+<span class="chip">{title} · {company}</span><span class="chip">lane: {lane}</span></header>
+<main>
+<div class="provenance"><b>What the tailor did.</b> Every line below is selected and
+reordered from your verified evidence ledger — the tailor has no code path that can
+invent an employer, date, title, number, or skill. Emphasis chosen for this employer:
+{hooks_section}
+<b>You can change anything.</b> Click into the document and edit — fix a number,
+reword a line, delete a bullet. Save regenerates the DOCX/PDF/TXT from exactly your
+text and records <i>resume-owner-edited</i> in the ledger.</div>
+<div class="paper" id="paper" contenteditable="true">{body}</div>
+<div class="bar">
+<button onclick="save()">Save my edits</button><span class="saved" id="saved">saved — downloads regenerated ✓</span>
+<a class="btn ghost" id="dl-docx" href="{dl_docx}">Download DOCX</a>
+<a class="btn ghost" id="dl-pdf" href="{dl_pdf}">Download PDF</a>
+<a class="btn ghost" href="{dl_txt}">Download TXT</a>
+</div>
+<p class="muted">Nothing has been sent anywhere. This page is local-only.</p>
+</main><script>
+const JOB = {json.dumps(job_id)}; const LANE = {json.dumps(str(artifact['lane'] or 'solutions'))};
+async function save(){{
+  const text = document.getElementById('paper').innerText;
+  const r = await fetch('/api/resume/save',{{method:'POST',headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{job:JOB,lane:LANE,text:text}})}});
+  const out = await r.json();
+  if(out.error){{alert(out.error);return;}}
+  document.getElementById('dl-docx').href = out.download.docx;
+  document.getElementById('dl-pdf').href = out.download.pdf;
+  document.getElementById('saved').style.display='inline';
+}}
+</script></body></html>""".encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):            # noqa: A003 — quiet by default
         if os.environ.get("FINDS_VERBOSE"):
@@ -322,6 +438,20 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/portfolio":
                 page, _ = portfolio_page.render(parse_qs(u.query).get("for", [None])[0])
                 return self._send(200, page.encode(), "text/html; charset=utf-8")
+            if path == "/resume/view":
+                q = parse_qs(u.query)
+                job = (q.get("job", [""])[0])
+                token = (q.get("token", [""])[0])
+                aid = career.verify_artifact_token(token)
+                con = db.connect()
+                arow = con.execute("SELECT * FROM artifacts WHERE id=? AND kind='resume'",
+                                   (aid,)).fetchone() if aid else None
+                con.close()
+                if arow is None or arow["job_id"] != job:
+                    return self._send(403, {"error": "invalid résumé link — "
+                                            "reopen it from the job card"})
+                return self._send(200, _resume_review_page(job, dict(arow)),
+                                  "text/html; charset=utf-8")
             if path == "/api/credits":
                 packs = credits.packs()
                 return self._send(200, {
@@ -458,6 +588,30 @@ class Handler(BaseHTTPRequestHandler):
                 if bal is None:
                     return self._send(400, {"error": "code not found or already used"})
                 return self._send(200, {"balance": bal})
+            if path == "/api/resume/save":
+                b = self._body()
+                job, lane = str(b.get("job", "")), str(b.get("lane", "solutions"))
+                text = str(b.get("text", ""))
+                if len(text.strip()) < 120:
+                    return self._send(400, {"error": "that edit looks too short to "
+                                            "be the résumé — nothing saved"})
+                if len(text) > 20000:
+                    return self._send(400, {"error": "too long — nothing saved"})
+                from . import resume
+                out = resume.owner_edit(job, lane, text)
+                fresh = career.artifact_download(job_id=job, kind="resume")
+                con = db.connect()
+                pdf_row = con.execute(
+                    "SELECT id FROM artifacts WHERE job_id=? AND kind='resume' AND "
+                    "mime_type='application/pdf' ORDER BY id DESC LIMIT 1",
+                    (job,)).fetchone()
+                con.close()
+                return self._send(200, {
+                    "saved": True, "edited_by": "owner", "content_hash": out["content_hash"],
+                    "download": {
+                        "docx": fresh["download_path"] if fresh else None,
+                        "pdf": (f"/api/artifacts/{pdf_row['id']}?token={career.artifact_token(pdf_row['id'])}"
+                                if pdf_row else None)}})
             if path == "/api/chat":
                 body = self._body()
                 message = str(body.get("message", "")).strip()

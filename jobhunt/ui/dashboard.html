@@ -429,7 +429,8 @@ function detail(j){
     <div class="actions">
       <a class="btn primary" target="_blank" rel="noopener" href="${esc(j.direct_url||j.url)}">Open the posting</a>
       <button class="btn primary" onclick="applyStart(event,'${esc(j.id)}')">Apply now</button>
-      ${j.resume_download ? `<a class="btn" href="${esc(j.resume_download.download_path)}">Tailored résumé</a>` : ''}
+      ${j.resume_review ? `<a class="btn" href="${esc(j.resume_review.view_path)}" target="_blank">Review résumé</a>` : ''}
+      ${j.resume_download ? `<a class="btn ghost" href="${esc(j.resume_download.download_path)}">Download résumé</a>` : ''}
       <button class="btn" onclick="act(event,'${esc(j.id)}','approve')">Approve</button>
       <button class="btn ghost" onclick="act(event,'${esc(j.id)}','reject')">Not for me</button>
       <button class="btn ghost" onclick="askAbout(event,'${esc(j.id)}')">Ask the agent</button>
