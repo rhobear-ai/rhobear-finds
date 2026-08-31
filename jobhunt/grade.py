@@ -123,13 +123,16 @@ TRANSFERABLE = {
 }
 
 # Roles the owner has ruled out permanently. Not a score penalty - a hard stop.
+# The door-knock family (door-to-door, canvass, outside/territory/route/field
+# sales and the industries built on it) stays out. Inside sales is IN: the
+# owner's 2026-08-31 directive is "include sales, exclude door to door" —
+# SDR/BDR and sales development roles are office/remote and explicitly wanted.
 HARD_NO = [
     "door to door", "door-to-door", "d2d", "outside sales", "field sales",
     "territory sales", "route sales", "canvass", "commission only",
     "commission-only", "1099 only", "solar sales", "roofing sales",
     "pest control", "alarm sales", "knocking",
-    "car sales", "insurance agent", "sdr", "bdr",
-    "sales development representative", "business development representative",
+    "car sales", "insurance agent",
     "unpaid", "volunteer", "internship", "intern,",
 ]
 
