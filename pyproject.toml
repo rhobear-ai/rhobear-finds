@@ -23,7 +23,8 @@ packages = ["jobhunt"]
 
 [project.scripts]
 finds = "jobhunt.finds_cli:main"
-finds-dashboard = "jobhunt.finds_app:serve"
+# Keep the historical command name, but make it open the actual product.
+finds-dashboard = "jobhunt.server:serve"
 finds-ui = "jobhunt.server:serve"
 finds-desktop = "jobhunt.desktop:main"
 

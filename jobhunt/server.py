@@ -72,14 +72,35 @@ def _loads(text, fallback):
         return fallback
 
 
+def _display_text(value):
+    """Decode source HTML and the common UTF-8-as-Latin-1 corruption once.
+
+    Several upstream ATS feeds stored a valid UTF-8 em dash as ``â€”`` before
+    the posting reached the board.  The browser then faithfully rendered the
+    broken bytes, making otherwise normal job titles look glitchy.  Only repair
+    the unmistakable mojibake markers so genuine names are never rewritten.
+    """
+    text = html.unescape(str(value or ""))
+    if any(marker in text for marker in ("â€", "â„", "Â")):
+        try:
+            # Windows-originating feeds commonly decoded the bytes through
+            # cp1252, which is why an em dash becomes the three characters
+            # ``â€”`` rather than a Latin-1 control byte.
+            return text.encode("cp1252").decode("utf-8")
+        except UnicodeError:
+            pass
+    return text
+
+
 def _card(row) -> dict:
     """One posting as the dashboard renders it."""
     j = dict(row)
     # Some source feeds store HTML entities in text fields; esc() would show
-    # them literally ("Partners &amp; Logistics"). Decode once, re-escape in JS.
+    # them literally ("Partners &amp; Logistics") or as mojibake ("â€”"). Decode
+    # once, then re-escape safely in the browser.
     for field in ("title", "company", "location", "pay_text", "geo_reason"):
         if j.get(field):
-            j[field] = html.unescape(str(j[field]))
+            j[field] = _display_text(j[field])
     j["reasons"] = _loads(row["reasons"], [])
     j["gaps"] = _loads(row["gaps"], [])
     j["hooks"] = _loads(row["hooks"], [])

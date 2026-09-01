@@ -155,8 +155,9 @@ needed. If a phase exists in `apply_engine.py` but not in the bar, flag it.
   for a different person with zero code changes.
 - Legacy `career_*` MCP names stay alongside `finds_*` — external agents
   (Hermes/Pocket Pal) still register the old command. Not dead code.
-- `finds_app.py` (old primary/bridge dashboard) is intentionally retained
-  until the VPS is migrated to the new `server.py`. Not dead code — yet.
+- `server.py` is the only production dashboard endpoint. `finds_app.py` is a
+  retained legacy surface and must never be used by the service or console
+  entry points; it has no current apply-session API.
 
 ## Known gaps (owned, not forgotten)
 

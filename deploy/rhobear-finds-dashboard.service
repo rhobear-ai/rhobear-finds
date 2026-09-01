@@ -8,7 +8,10 @@ WorkingDirectory=/opt/rhobear/projects/jobhunt
 Environment=PYTHONUNBUFFERED=1
 Environment=FINDS_PORT=8797
 EnvironmentFile=-/etc/rhobear/career.env
-ExecStart=/opt/rhobear/projects/jobhunt/.venv/bin/python -m jobhunt.finds_app
+# `jobhunt.server` is the shipped Finds surface: it owns the current board,
+# detail view, apply-session API, resume review, and onboarding.  Do not point
+# the live service at the retained legacy `finds_app` module.
+ExecStart=/opt/rhobear/projects/jobhunt/.venv/bin/python -m jobhunt.server
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
