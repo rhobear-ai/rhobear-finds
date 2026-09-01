@@ -146,6 +146,15 @@ class OnboardSandboxTests(unittest.TestCase):
         self.assertNotEqual(html_a.index("<h2>"), html_b.index("<h2>"),
                             "different audiences must reorder sections")
 
+    def test_existing_profile_skips_first_run_overlay(self):
+        existing = {"identity": {"name": "Owner", "email": "owner@example.com",
+                                  "location": "Anaheim, CA"}}
+        with mock.patch.object(onboard, "done", return_value=False), \
+             mock.patch.object(onboard, "started", return_value=False), \
+             mock.patch.object(onboard.candidate, "load", return_value=existing), \
+             mock.patch.object(onboard.candidate, "claims", return_value={"claims": [{"claim": "built it"}]}):
+            self.assertFalse(onboard.needs_onboarding())
+
 
 def yaml_load(path):
     import yaml

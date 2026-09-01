@@ -18,6 +18,8 @@ class FindsTests(unittest.TestCase):
  def test_display_text_repairs_utf8_mojibake(self):
   self.assertEqual(server._display_text('Oracle Fusion Cloud Lead \u00e2\u20ac\u201d Logistics'),
                    'Oracle Fusion Cloud Lead \u2014 Logistics')
+  self.assertEqual(server._display_text('Oracle Fusion Cloud Lead \u00e2\u0080\u0094 Logistics'),
+                   'Oracle Fusion Cloud Lead \u2014 Logistics')
   self.assertEqual(server._display_text('Partners &amp; Logistics'),
                    'Partners & Logistics')
 

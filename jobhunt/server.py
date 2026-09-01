@@ -81,14 +81,17 @@ def _display_text(value):
     the unmistakable mojibake markers so genuine names are never rewritten.
     """
     text = html.unescape(str(value or ""))
-    if any(marker in text for marker in ("â€", "â„", "Â")):
-        try:
-            # Windows-originating feeds commonly decoded the bytes through
-            # cp1252, which is why an em dash becomes the three characters
-            # ``â€”`` rather than a Latin-1 control byte.
-            return text.encode("cp1252").decode("utf-8")
-        except UnicodeError:
-            pass
+    if any(marker in text for marker in ("â", "Ã", "Â", "\x80", "\x94")):
+        # Sources vary between a Windows-1252 decode (printable ``â€”``) and
+        # a literal Latin-1 decode (``â\x80\x94``). Try both, accepting only a
+        # real UTF-8 reconstruction; failing closed preserves the source text.
+        for codec in ("cp1252", "latin-1"):
+            try:
+                repaired = text.encode(codec).decode("utf-8")
+                if "\ufffd" not in repaired:
+                    return repaired
+            except UnicodeError:
+                continue
     return text
 
 
@@ -488,7 +491,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "code not found or already used"})
                 return self._send(200, {"balance": bal})
             if path == "/api/onboard/state":
-                st = onboard.question() if onboard.started() else {"not_started": True}
+                st = (onboard.question() if onboard.started() else
+                      {"not_started": onboard.needs_onboarding(),
+                       "existing_profile": not onboard.needs_onboarding()})
                 return self._send(200, {**st, "done": onboard.done(),
                                         "byo": credits.byo_key_present(),
                                         "hosted": credits.hosted_enabled()})

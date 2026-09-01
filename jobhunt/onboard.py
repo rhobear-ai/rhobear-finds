@@ -88,6 +88,26 @@ def done() -> bool:
     return bool(_state().get("done"))
 
 
+def needs_onboarding() -> bool:
+    """Whether the first-run overlay belongs in front of the board.
+
+    Finds existed before the guided onboarding flow. Those established profiles
+    have real identity and evidence files but no ``onboarding.done`` row, which
+    made the new overlay cover the working board and look like the product had
+    reset itself. A complete existing profile is already onboarded; never ask
+    its owner to paste a résumé again.
+    """
+    if done() or started():
+        return False
+    try:
+        identity = candidate.load().get("identity", {})
+        claims = candidate.claims().get("claims", [])
+        return not bool(identity.get("name") and identity.get("email")
+                        and identity.get("location") and claims)
+    except Exception:                             # no config is first-run
+        return True
+
+
 def begin(mode: str, resume_text: str | None = None) -> dict:
     st = {"mode": mode, "step": 0, "draft": {}, "done": False}
     if mode == "resume" and resume_text:
