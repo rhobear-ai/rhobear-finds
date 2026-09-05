@@ -1,0 +1,331 @@
+version: 2
+updated: '2026-09-05'
+jobs:
+  jobicy::151956:
+    company: Keyfactor, Inc.
+    title: Associate Technical Account Manager
+    track: chase
+    verdict: APPLY_SOON
+    audience: solutions
+    pay: $130,000-$190,000
+    url: https://jobicy.com/jobs/151956-associate-technical-account-manager
+    why_me_answers:
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  himalayas::https://himalayas.app/companies/solv-energy/jobs/hv-project-manager-2859266461:
+    company: SOLV Energy
+    title: HV Project Manager
+    track: earn
+    verdict: EARN_NOW
+    audience: trades
+    pay: $110,837-$138,547
+    url: https://himalayas.app/companies/solv-energy/jobs/hv-project-manager-2859266461
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+  greenhouse:gitlab:8691859002:
+    company: gitlab
+    title: Manager, Customer Success
+    track: chase
+    verdict: APPLY_SOON
+    audience: operations
+    pay: $130,000-$190,000
+    url: https://job-boards.greenhouse.io/gitlab/jobs/8691859002
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+  greenhouse:gitlab:8707385002:
+    company: gitlab
+    title: Manager, Support Engineering, US Government
+    track: chase
+    verdict: APPLY_SOON
+    audience: ai
+    pay: $115,200-$194,400
+    url: https://job-boards.greenhouse.io/gitlab/jobs/8707385002
+    why_me_answers:
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+  himalayas::https://himalayas.app/companies/cardinal-health/jobs/customer-success-manager-real-world-data-evidence:
+    company: Cardinal Health
+    title: Customer Success Manager, Real World Data/Evidence
+    track: chase
+    verdict: APPLY_SOON
+    audience: sales
+    pay: $141,300-$178,700
+    url: https://himalayas.app/companies/cardinal-health/jobs/customer-success-manager-real-world-data-evidence
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  greenhouse:twilio:8052885:
+    company: twilio
+    title: Presales Architect
+    track: chase
+    verdict: APPLY_SOON
+    audience: solutions
+    pay: $90,000-$140,000
+    url: https://job-boards.greenhouse.io/twilio/jobs/8052885
+    why_me_answers:
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  greenhouse:gitlab:8742716002:
+    company: gitlab
+    title: Customer Success Architect
+    track: chase
+    verdict: APPLY_SOON
+    audience: solutions
+    pay: $90,000-$140,000
+    url: https://job-boards.greenhouse.io/gitlab/jobs/8742716002
+    why_me_answers:
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  greenhouse:gitlab:8642786002:
+    company: gitlab
+    title: Manager, Procurement
+    track: earn
+    verdict: EARN_NOW
+    audience: operations
+    pay: $115,200-$194,400
+    url: https://job-boards.greenhouse.io/gitlab/jobs/8642786002
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+  greenhouse:anthropic:5399225008:
+    company: anthropic
+    title: Supply Chain Delivery Manager, Data Center Power & Cooling OFE
+    track: earn
+    verdict: EARN_NOW
+    audience: trades
+    pay: $320,000-$405,000
+    url: https://job-boards.greenhouse.io/anthropic/jobs/5399225008
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+  himalayas::https://himalayas.app/companies/evercommerce/jobs/everhealth-strategic-customer-success-manager:
+    company: EverCommerce
+    title: EverHealth -Strategic Customer Success Manager
+    track: chase
+    verdict: BRIDGE
+    audience: solutions
+    pay: $80,000-$100,000
+    url: https://himalayas.app/companies/evercommerce/jobs/everhealth-strategic-customer-success-manager
+    why_me_answers:
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  himalayas::https://himalayas.app/companies/ringcentral/jobs/professional-services-contact-center-engineer:
+    company: RingCentral
+    title: Professional Services Contact Center Engineer
+    track: chase
+    verdict: BRIDGE
+    audience: sales
+    pay: $88,200-$115,000
+    url: https://himalayas.app/companies/ringcentral/jobs/professional-services-contact-center-engineer
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  greenhouse:twilio:8059910:
+    company: twilio
+    title: Technical Account Manager 3
+    track: chase
+    verdict: BRIDGE
+    audience: solutions
+    pay: $130,000-$190,000
+    url: https://job-boards.greenhouse.io/twilio/jobs/8059910
+    why_me_answers:
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  jobicy::147874:
+    company: Harness
+    title: Professional Services Engagement Manager
+    track: chase
+    verdict: BRIDGE
+    audience: sales
+    pay: $165,000-$198,000
+    url: https://jobicy.com/jobs/147874-professional-services-engagement-manager
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
+  himalayas::https://himalayas.app/companies/doppel/jobs/revops-systems-tools-manager:
+    company: Doppel
+    title: RevOps Systems & Tools Manager
+    track: chase
+    verdict: BRIDGE
+    audience: sales
+    pay: $130,000-$150,000
+    url: https://himalayas.app/companies/doppel/jobs/revops-systems-tools-manager
+    why_me_answers:
+    - 'Fifteen years of enterprise sales and management: I opened an office from scratch, ran a P&L past
+      $1M in year one (+13% in year two), and coached a rep to Rep of the Year. I can talk to customers
+      and close.'
+    - 'I delivered complete small-business launch systems end to end - identity, website, phone, AI assistants,
+      and the operational software running them. That is the forward-deployed job in miniature: scope,
+      build, ship, operate.'
+    - I built and operate a governed multi-agent work-routing and review system across several AI harnesses,
+      with model-card routing, credential-health probing and fail-closed degradation - about 1,100 recorded
+      sessions.
+    - 'My work is public: github.com/deariencampbell1-sys - orchestration, retrieval, screenshot tooling,
+      and the AI application stack itself.'
+    - 'I run production web and AI services end to end: Cloudflare, Caddy, Postgres, Redis, systemd, auth,
+      billing, monitored recovery - the same stack this application system runs on.'
+    - I built a secret-scrubbed, ranked retrieval system (BM25/FTS5) over cross-harness conversation history
+      with resumable indexing, exposed over MCP.
