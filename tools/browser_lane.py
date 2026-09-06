@@ -235,6 +235,41 @@ class Handler(BaseHTTPRequestHandler):
                 return {"active": idx, "url": tab.url}
             return self._json(run_async(sw()))
 
+        if path == "/cookies":
+            async def ck():
+                import zendriver as zd
+                page = await active_page()
+                cookies = await page.send(zd.cdp.network.get_cookies())
+                return {"cookies": [{"name": c.name, "value": c.value, "domain": c.domain,
+                                     "path": c.path, "secure": c.secure,
+                                     "httpOnly": c.http_only,
+                                     "expires": c.expires} for c in cookies]}
+            return self._json(run_async(ck()))
+
+        if path == "/setcookie":
+            payload = json.loads(q["cookie"][0])
+            async def sc():
+                import zendriver as zd
+                page = await active_page()
+                kwargs = dict(
+                    name=payload["name"], value=payload["value"],
+                    domain=payload.get("domain", ""), path=payload.get("path", "/"),
+                    secure=bool(payload.get("secure", False)))
+                if payload.get("expires"):
+                    kwargs["expires"] = payload["expires"]
+                try:
+                    await page.send(zd.cdp.network.set_cookie(**kwargs))
+                except Exception:
+                    # fallback: cdp set_cookie override object
+                    import time as _t
+                    ck = zd.cdp.network.CookieParam(
+                        name=payload["name"], value=payload["value"],
+                        domain=payload.get("domain", ""), path=payload.get("path", "/"),
+                        secure=bool(payload.get("secure", False)))
+                    await page.send(zd.cdp.network.set_cookie(ck))
+                return {"set": payload["name"]}
+            return self._json(run_async(sc()))
+
         if path == "/setfile":
             selector = q["sel"][0]
             filepath = q["path"][0]

@@ -142,6 +142,11 @@ COUNTRIES = {"country of residence": "United States of America",
 # Work-history fields (My Experience steps): from verified candidate.yaml history only.
 HISTORY_TEXT = {
     "location (city)": "Anaheim",
+    "preferred first name": "Dearien",
+    "preferred last name": "Campbell",
+    "first name": "Dearien",
+    "last name": "Campbell",
+    "city": "Anaheim",
     "title": "Founder and CEO",
     "company": "Sun Sponge",
 }
@@ -171,7 +176,9 @@ def fill_history_texts():
       const out = [];
       inputs.forEach(i => {
         const lb = i.labels && i.labels[0] ? i.labels[0].innerText.trim().toLowerCase() : '';
-        if (lb) out.push({id: i.id, label: lb, type: i.type});
+        const aria = (i.getAttribute('aria-label') || '').trim().toLowerCase();
+        const label = lb || aria;
+        if (label) out.push({id: i.id, label: label, type: i.type});
       });
       return JSON.stringify(out);
     })()""")
@@ -222,6 +229,17 @@ def main():
               b.click(); return 1;
             })()""")
             time.sleep(9)
+            # walk multi-step pages FIRST (so all fields are on-screen), then fill everything
+            for _ in range(6):
+                r = ev("""(() => {
+                  const b = Array.from(document.querySelectorAll('button')).filter(x =>
+                    x.offsetParent && /^(next|save and continue|continue)$/i.test(x.innerText.trim()));
+                  if (!b.length) return 'none';
+                  b[0].click(); return 'advanced';
+                })()""")
+                if r == 'none':
+                    break
+                time.sleep(6)
             fill_identity()
             attach_resume()
             time.sleep(1)
@@ -230,6 +248,7 @@ def main():
                 record(job, "needs-review", "no dropdowns inventory")
                 continue
             answered = 0
+            # answer ALL required dropdowns right now, in one pass, no page navigation between
             for d in inv:
                 if not d["req"] or d["val"]:
                     continue
