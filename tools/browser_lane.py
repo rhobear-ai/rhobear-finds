@@ -27,9 +27,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-PROFILE = r"C:\Users\slang\AppData\Local\Temp\automatiq_chrome_fitualaa"
+import os as _os
+PROFILE = _os.environ.get("LANE_PROFILE", 'C:\\Users\\slang\\AppData\\Local\\Temp\\automatiq_chrome_fitualaa')
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-PORT = 8777
+PORT = int(_os.environ.get("LANE_PORT", "8777"))
 
 _browser: "zd.Browser | None" = None
 _loop = None          # one loop, lives as long as the server
@@ -65,7 +66,7 @@ async def ensure_browser():
 
 async def active_page():
     browser = await ensure_browser()
-    return browser.tabs[0] if browser.tabs else await browser.get("about:blank")
+    return browser.tabs[-1] if browser.tabs else await browser.get("about:blank")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -207,6 +208,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(run_async(pr()))
             except Exception as e:  # noqa: BLE001
                 return self._json({"error": str(e)[:300]}, 500)
+
+        if path == "/clearcookies":
+            async def cc():
+                page = await active_page()
+                import zendriver as zd
+                await page.send(zd.cdp.network.clear_browser_cookies())
+                return {"cleared": True}
+            try:
+                return self._json(run_async(cc()))
+            except Exception as e:  # noqa: BLE001
+                return self._json({"error": str(e)[:200]}, 500)
+
+        if path == "/tabs":
+            async def tb():
+                browser = await ensure_browser()
+                return {"tabs": [{"i": i, "url": tab.url} for i, tab in enumerate(browser.tabs)]}
+            return self._json(run_async(tb()))
+
+        if path == "/switch":
+            idx = int(q["i"][0])
+            async def sw():
+                browser = await ensure_browser()
+                tab = browser.tabs[idx]
+                await tab.bring_to_front()
+                return {"active": idx, "url": tab.url}
+            return self._json(run_async(sw()))
 
         if path == "/setfile":
             selector = q["sel"][0]
