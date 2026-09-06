@@ -123,7 +123,9 @@ def answer_select(idx, want):
     })()""")
 
 
-YES_NO = {"employment agreements": "No", "sponsorship": "No",
+YES_NO = {"ai policy": "Yes", "legally authorized": "Yes",
+          "authorized to work": "Yes", "work authorization": "Yes",
+          "employment agreements": "No", "sponsorship for a visa": "No", "visa to remain": "No", "require sponsorship": "No",
           "worked at or consulted": "No", "currently located": "Yes",
           "open to working in-person": "Yes", "based in the United States": "Yes",
           "based in the US, in the Pacific": "Yes",
@@ -136,6 +138,15 @@ RATINGS = {"Linux system administration": "Good",
 
 COUNTRIES = {"country of residence": "United States of America",
              "country in which you are located": "United States of America"}
+
+# Work-history fields (My Experience steps): from verified candidate.yaml history only.
+HISTORY_TEXT = {
+    "location (city)": "Anaheim",
+    "title": "Founder and CEO",
+    "company": "Sun Sponge",
+}
+HISTORY_DATES = {"start date month": "April", "end date month": "Present",
+                 "start date year": "2024", "end date year": ""}
 
 
 def plan_answer(label):
@@ -150,6 +161,39 @@ def plan_answer(label):
         if k.lower() in low:
             return v
     return None
+
+
+def fill_history_texts():
+    """Answer work-history text fields from verified history (Anaheim, Sun Sponge, dates)."""
+    n = 0
+    r = ev("""(() => {
+      const inputs = Array.from(document.querySelectorAll('input, textarea')).filter(i => i.offsetParent);
+      const out = [];
+      inputs.forEach(i => {
+        const lb = i.labels && i.labels[0] ? i.labels[0].innerText.trim().toLowerCase() : '';
+        if (lb) out.push({id: i.id, label: lb, type: i.type});
+      });
+      return JSON.stringify(out);
+    })()""")
+    try:
+        fields = json.loads(r) if isinstance(r, str) else []
+    except Exception:
+        return 0
+    for f in fields:
+        target = None
+        for k, v in HISTORY_TEXT.items():
+            if k in f["label"]:
+                target = v
+        if target is None:
+            for k, v in HISTORY_DATES.items():
+                if k in f["label"] and v:
+                    target = v
+        if target and f.get("id"):
+            rr = get("type", sel="#" + f["id"], text=target)
+            if isinstance(rr, dict) and "error" not in rr:
+                n += 1
+            time.sleep(0.3)
+    return n
 
 
 def main():
@@ -194,16 +238,52 @@ def main():
                     got = answer_select(d["i"], want)
                     if got == want or (want.startswith("United States") and got.startswith("United States")):
                         answered += 1
-            # submit
-            ev("""(() => {
-              const b = Array.from(document.querySelectorAll('button')).find(b =>
-                b.offsetParent && /submit application/i.test(b.innerText.trim()));
-              if (b) b.click(); return 1;
-            })()""")
-            time.sleep(10)
-            thanks = ev("""(() => /thank you|application has been received|application submitted/i.test(document.body.innerText))()""")
+            # advance through multi-step form pages (Next / Save and Continue)
+            for _ in range(6):
+                r = ev("""(() => {
+                  const b = Array.from(document.querySelectorAll('button')).filter(x =>
+                    x.offsetParent && /^(next|save and continue|continue)$/i.test(x.innerText.trim()));
+                  if (!b.length) return 'none';
+                  b[0].click(); return 'advanced';
+                })()""")
+                if r == 'none':
+                    break
+                time.sleep(6)
+            fill_identity()
+            attach_resume()
+            # submit (up to 3 rounds: submit, read validation errors, fix, resubmit)
+            hf = fill_history_texts()
+            thanks = False
+            note_extra = []
+            for attempt in range(3):
+                ev("""(() => {
+                  const b = Array.from(document.querySelectorAll('button')).find(b =>
+                    b.offsetParent && /submit application/i.test(b.innerText.trim()));
+                  if (b) b.click(); return 1;
+                })()""")
+                time.sleep(10)
+                thanks = ev("""(() => /thank you|application has been received|application submitted/i.test(document.body.innerText))()""")
+                if thanks:
+                    break
+                # harvest missing required selects and try to answer them
+                inv2 = dropdowns_inventory()
+                if not isinstance(inv2, list):
+                    break
+                missing = [d for d in inv2 if d["req"] and not d["val"]]
+                fixed = 0
+                for d in missing:
+                    want = plan_answer(d["label"])
+                    if want:
+                        got = answer_select(d["i"], want)
+                        if got == want or (want.startswith("United States") and got.startswith("United States")):
+                            fixed += 1
+                    else:
+                        # generic Yes/No guess: skip - do not invent answers
+                        note_extra.append(d["label"][:30])
+                if fixed == 0:
+                    break
             record(job, "submitted" if thanks else "blocked",
-                   f"dropdowns answered={answered}, thanks={thanks}")
+                   f"dropdowns answered={answered}, hist={hf}, thanks={thanks}" + (", missing=" + "|".join(note_extra[:3]) if note_extra else ""))
         except Exception as e:  # noqa: BLE001
             record(job, "error", str(e)[:150])
     print(f"{BOARD} finisher done", flush=True)
