@@ -86,12 +86,13 @@ def process(url):
         if isinstance(r, dict) and "error" not in r:
             filled += 1
         time.sleep(0.3)
-    # resume if a file input exists
-    lane_resume = get("setfile", sel="#resume", filepath=RESUME)
-    has_file = lane_resume.get("set") if isinstance(lane_resume, dict) else None
-    if not has_file:
-        r2 = get("setfile", sel="input[type=file]", filepath=RESUME)
+    # resume: try #resume, then any file input
+    has_file = None
+    for fsel in ("#resume", "input[type=file]", "input[id*=resume i]", "input[accept*=pdf]"):
+        r2 = get("setfile", sel=fsel, filepath=RESUME)
         has_file = r2.get("set") if isinstance(r2, dict) else None
+        if has_file:
+            break
     record(job, "applied-partial" if filled else "needs-review",
            f"filled={filled} resume={'yes' if has_file else 'no'}")
 
