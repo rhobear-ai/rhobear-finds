@@ -130,6 +130,84 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": str(e)[:200]}, 500)
 
 
+        if path == "/type":
+            selector = q["sel"][0]
+            text = q.get("text", [""])[0]
+            async def tp():
+                page = await active_page()
+                el = await page.query_selector(selector)
+                if el is None:
+                    return {"error": "no such element"}
+                await el.click()
+                await page.sleep(0.3)
+                await el.clear_input()
+                await el.send_keys(text)
+                await page.sleep(0.5)
+                return {"typed": text[:40], "value": await page.evaluate(f"document.querySelector({selector!r}) ? document.querySelector({selector!r}).value : null")}
+            try:
+                return self._json(run_async(tp()))
+            except Exception as e:  # noqa: BLE001
+                return self._json({"error": str(e)[:300]}, 500)
+
+        if path == "/presschar":
+            char = q["char"][0]
+            async def pc():
+                page = await active_page()
+                from zendriver.cdp import input_ as cdp_input
+                vk = ord(char.upper())
+                await page.send(cdp_input.dispatch_key_event(
+                    type_="keyDown", key=char, code=f"Key{char.upper()}",
+                    text=char, unmodified_text=char,
+                    windows_virtual_key_code=vk))
+                await page.send(cdp_input.dispatch_key_event(
+                    type_="keyUp", key=char, code=f"Key{char.upper()}",
+                    windows_virtual_key_code=vk))
+                await page.sleep(0.05)
+                return {"typed": char}
+            try:
+                return self._json(run_async(pc()))
+            except Exception as e:  # noqa: BLE001
+                return self._json({"error": str(e)[:200]}, 500)
+
+        if path == "/clickxy":
+            x, y = int(q["x"][0]), int(q["y"][0])
+            async def cx():
+                page = await active_page()
+                from zendriver.cdp import input_ as cdp_input
+                btn = cdp_input.MouseButton.LEFT
+                await page.send(cdp_input.dispatch_mouse_event(
+                    type_="mousePressed", x=x, y=y, button=btn, click_count=1))
+                await page.send(cdp_input.dispatch_mouse_event(
+                    type_="mouseReleased", x=x, y=y, button=btn, click_count=1))
+                await page.sleep(0.8)
+                return {"clicked": [x, y]}
+            try:
+                return self._json(run_async(cx()))
+            except Exception as e:  # noqa: BLE001
+                return self._json({"error": str(e)[:300]}, 500)
+
+        if path == "/press":
+            key = q["key"][0]
+            count = int(q.get("count", ["1"])[0])
+            async def pr():
+                page = await active_page()
+                from zendriver.cdp import input_ as cdp_input
+                mapping = {"ArrowDown": 40, "ArrowUp": 38, "Enter": 13, "Escape": 27, "Tab": 9}
+                code = mapping.get(key)
+                for _ in range(count):
+                    await page.send(cdp_input.dispatch_key_event(
+                        type_="rawKeyDown", key=key, code=key,
+                        windows_virtual_key_code=code))
+                    await page.send(cdp_input.dispatch_key_event(
+                        type_="keyUp", key=key, code=key,
+                        windows_virtual_key_code=code))
+                    await page.sleep(0.15)
+                return {"pressed": key, "count": count}
+            try:
+                return self._json(run_async(pr()))
+            except Exception as e:  # noqa: BLE001
+                return self._json({"error": str(e)[:300]}, 500)
+
         if path == "/setfile":
             selector = q["sel"][0]
             filepath = q["path"][0]
